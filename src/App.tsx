@@ -1,8 +1,9 @@
 import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useParams, useNavigate } from 'react-router-dom';
-import { Plus, Minus, Play, Trash2, ZoomIn, ZoomOut, LogOut } from 'lucide-react';
-import { useMemo, useState, ReactNode } from 'react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut } from 'lucide-react';
+import { FormEvent, useMemo, useState, ReactNode } from 'react';
 import AiInsights from './components/AiInsights';
 import { Provider, useApp, api, resetDemoData, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
+import { DEMO_PASSWORD } from './mock';
 
 const by = (a: any[], id: any) => a.find(x => x.id == id);
 const NF = () => <Page crumbs={[['Overview', '/']]} title="Not found"><Empty>This item no longer exists. <Link className="text-brand" to="/">Back to overview</Link></Empty></Page>;
@@ -11,15 +12,108 @@ const lines = (t: string) => (t || '').split('\n').filter(Boolean);
 
 function Login() {
   const { users, setUid, fatal } = useApp();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const signIn = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const { id } = await api('/auth/login', null, 'POST', { email: email.trim(), password });
+      setUid(id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to sign in. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen grid place-items-center p-4"><div className="card w-96 p-8">
-      <Logo /><p className="text-sm text-mute mt-5 mb-4">Sign in as a demo user. Your role comes from your project membership.</p>
-      {fatal && <p className="text-sm text-[#EF4444]">API unreachable: {fatal}</p>}
-      <p className="sr-only">Demo users</p>
-      {users.map((u: any) => <button key={u.id} onClick={() => setUid(u.id)} className="w-full text-left border border-line rounded-lg p-3 mb-2 hover:bg-mint focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
-        <div className="font-medium">{u.name}</div><div className="text-xs text-mute">{u.email}</div></button>)}
-      <button onClick={resetDemoData} className="text-xs text-mute hover:text-brand mt-2">Reset demo data</button>
-    </div></div>
+    <main className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-2">
+      <section className="relative hidden min-h-screen overflow-hidden bg-[#102C28] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-20">
+        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full border border-white/10" />
+        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full border border-white/10" />
+        <div className="relative"><Logo /></div>
+        <div className="relative max-w-lg py-16">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-emerald-100">
+            <Workflow size={15} /> Project clarity, from start to finish
+          </div>
+          <h1 className="text-4xl font-semibold leading-tight xl:text-5xl">Make every project milestone count.</h1>
+          <p className="mt-5 max-w-md text-base leading-7 text-slate-300">Bring requirements, sprints, and test results together in one clear view.</p>
+          <div className="mt-10 space-y-4 text-sm text-slate-200">
+            {['Trace requirements through delivery', 'Keep your team aligned on progress', 'See quality signals as they happen'].map(item =>
+              <div key={item} className="flex items-center gap-3"><span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-400/15 text-emerald-300">✓</span>{item}</div>
+            )}
+          </div>
+        </div>
+        <p className="relative text-xs text-slate-400">A calmer way to build with confidence.</p>
+      </section>
+
+      <section className="flex min-h-screen flex-col px-5 py-7 sm:px-10 lg:px-12">
+        <div className="lg:hidden"><Logo /></div>
+        <div className="mx-auto my-auto w-full max-w-md py-10">
+          <div className="mb-8">
+            <div className="mb-5 hidden h-11 w-11 place-items-center rounded-xl bg-mint text-brand lg:grid"><LockKeyhole size={21} /></div>
+            <p className="text-sm font-medium text-brand">Welcome to Testa</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-ink">Welcome back</h2>
+            <p className="mt-2 text-sm text-mute">Sign in to continue to your workspace.</p>
+          </div>
+
+          <form onSubmit={signIn} className="space-y-5">
+            <label className="block text-sm font-medium text-slate-700">
+              Email address
+              <span className="relative mt-2 block">
+                <Mail size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" className="input h-11 pl-10" />
+              </span>
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Password
+              <span className="relative mt-2 block">
+                <LockKeyhole size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter your password" className="input h-11 pl-10 pr-11" />
+                <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </span>
+            </label>
+
+            {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">{error}</p>}
+            {fatal && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">Unable to load the app: {fatal}</p>}
+
+            <button type="submit" disabled={submitting} className="btn btn-primary flex h-11 w-full justify-center disabled:cursor-not-allowed disabled:opacity-60">
+              {submitting ? 'Signing in…' : 'Sign in'} {!submitting && <ArrowRight size={16} />}
+            </button>
+          </form>
+
+          <div className="my-7 flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" /><span className="text-xs font-medium uppercase tracking-wider text-slate-400">Demo access</span><span className="h-px flex-1 bg-line" />
+          </div>
+          <div className="rounded-xl border border-line bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-slate-700">Try a mock account</p>
+              <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-600">{DEMO_PASSWORD}</span>
+            </div>
+            <div className="space-y-1">
+              {users.map((user: any) => (
+                <button key={user.id} type="button" onClick={() => { setEmail(user.email); setPassword(DEMO_PASSWORD); setError(''); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-mint text-xs font-semibold text-brand">{user.name.split(' ').map((part: string) => part[0]).join('')}</span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-700">{user.name}</span><span className="block truncate text-xs text-mute">{user.email}</span></span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-6 flex items-center justify-between text-xs text-mute">
+            <span>Mock sign-in for local demo only.</span>
+            <button onClick={resetDemoData} className="hover:text-brand">Reset demo data</button>
+          </div>
+        </div>
+      </section>
+    </main>
   );
 }
 

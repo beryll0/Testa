@@ -2,6 +2,7 @@
 // backend would provide, so swapping it for fetch() later only touches `api()` in lib.tsx.
 const KEY = 'testa.db.v2';
 type Row = any;
+export const DEMO_PASSWORD = 'password123';
 
 const seed = (): Row => {
   const steps: Row[] = []; let sid = 1;
@@ -108,6 +109,12 @@ export async function request(path: string, uid: number | null, method: string, 
   const save_ = <T,>(v: T) => { save(db); return v; };
 
   if (route(/^\/users$/, 'GET')) return db.users;
+  if (route(/^\/auth\/login$/, 'POST')) {
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const user = db.users.find((candidate: Row) => candidate.email.toLowerCase() === email);
+    if (!user || body.password !== DEMO_PASSWORD) fail('Invalid email or password');
+    return { id: user.id };
+  }
   if (route(/^\/me\/projects$/, 'GET'))
     return db.memberships.filter((x: Row) => x.user_id === u).map((x: Row) => ({ ...db.projects.find((p: Row) => p.id === x.project_id), role: x.role }));
   if (route(/^\/projects\/(\d+)\/model$/, 'GET')) { const pid = +m![1]; auth(db, u, pid, 'view'); return model(db, pid); }
