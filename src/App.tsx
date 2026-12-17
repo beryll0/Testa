@@ -272,8 +272,8 @@ function ReqD() {
     <Section title="Acceptance criteria">{lines(r.criteria).length ? <ul className="list-disc pl-5 text-sm space-y-1">{lines(r.criteria).map((l, i) => <li key={i}>{l}</li>)}</ul> : <p className="text-sm text-mute">None recorded.</p>}</Section>
     <Section title={`Linked test cases (${tcs.length})`}>
       {!tcs.length && <p className="text-sm text-mute">No test cases linked, so this requirement is waiting for tests.</p>}
-      {tcs.map((t: any) => <div key={t.id} className="flex items-center justify-between py-1.5 text-sm"><Link to={`/t/${t.id}`} className="hover:text-brand">{t.code}: {t.title}</Link>
-        <span className="flex items-center gap-2"><Badge s={d.tcSt(t)} />{can('manage') && <button className="btn" onClick={() => act(() => api(`/test-cases/${t.id}/link`, uid, 'PUT', { requirement_id: null }), 'Test case unlinked')}>Unlink</button>}</span></div>)}
+      {tcs.map((t: any) => <div key={t.id} className="flex items-center justify-between gap-3 py-1.5 text-sm"><Link to={`/t/${t.id}`} className="hover:text-brand">{t.code}: {t.title}</Link>
+        <span className="flex items-center gap-2"><Badge s={d.tcSt(t)} /><Link to={`/t/${t.id}`} className="btn btn-primary"><Play size={14} />Run test case</Link>{can('manage') && <button className="btn" onClick={() => act(() => api(`/test-cases/${t.id}/link`, uid, 'PUT', { requirement_id: null }), 'Test case unlinked')}>Unlink</button>}</span></div>)}
       {can('manage') && free.length > 0 && <div className="mt-3"><Form label="Link test case" submit={(v: any) => act(() => api(`/test-cases/${v.tc}/link`, uid, 'PUT', { requirement_id: r.id }), 'Test case linked')}
         fields={[{ name: 'tc', label: 'Unlinked test cases', type: 'select', options: free.map((t: any) => [t.id, `${t.code} ${t.title}`]) }]} /></div>}</Section>
     {can('author') && <Section title="New test case"><Form label="Create test case" submit={(v: any) => act(() => api(`/projects/${pid}/test-cases`, uid, 'POST', {
@@ -300,13 +300,22 @@ function TcD() {
   return <Page crumbs={[['Overview', '/'], ...(r ? [['Requirements', '/requirements'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code, `/e/${e.id}`], [r.code, `/r/${r.id}`]] : [['Requirements', '/requirements']]), [t.code]]}
     title={`${t.code}: ${t.title}`} badge={<Badge s={d.tcSt(t)} />}
     actions={<>
-      {can('execute') && !running && <button className="btn btn-primary" onClick={() => setRunning(true)}><Play size={14} />Start test run</button>}
+      {can('execute') && !running && <button className="btn btn-primary" onClick={() => setRunning(true)}><Play size={14} />Run test case</button>}
       {can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
         if (confirm(`Delete ${t.code}? Its steps and test runs will be deleted.`) && await act(() => api(`/test-cases/${t.id}`, uid, 'DELETE'), 'Test case deleted')) nav(r ? `/r/${r.id}` : '/requirements');
       }}><Trash2 size={14} />Delete test case</button>}
     </>}>
     <Section title="Details"><p className="text-sm mb-4">{t.description}</p><div className="grid grid-cols-3 gap-4">
       <Meta k="Linked requirement" v={r ? <Link className="text-brand" to={`/r/${r.id}`}>{r.code}: {r.title}</Link> : 'Not linked'} /><Meta k="Preconditions" v={t.preconditions || '—'} /><Meta k="Expected result" v={t.expected || '—'} /></div></Section>
+    {can('author') && <Section title="Edit test case"><Form key={`${t.title}${t.description}${t.preconditions}${t.expected}${steps.map((step: any) => `${step.action}|${step.expected}`).join('\n')}`} label="Save test case" submit={(v: any) => act(() => api(`/test-cases/${t.id}`, uid, 'PUT', {
+      ...v, steps: lines(v.steps).map(line => { const [action, ...expected] = line.split('|'); return { action: action.trim(), expected: expected.join('|').trim() }; })
+    }), 'Test case updated')} fields={[
+      { name: 'title', label: 'Title', required: true, defaultValue: t.title },
+      { name: 'description', label: 'Description', type: 'textarea', defaultValue: t.description },
+      { name: 'preconditions', label: 'Preconditions', type: 'textarea', defaultValue: t.preconditions },
+      { name: 'expected', label: 'Expected result', type: 'textarea', defaultValue: t.expected },
+      { name: 'steps', label: 'Steps — one per line: action | expected result', type: 'textarea', required: true, defaultValue: steps.map((step: any) => `${step.action} | ${step.expected || ''}`).join('\n') }
+    ]} /></Section>}
     <Section title={running ? 'Execute steps' : 'Steps'}>
       {steps.map((s: any) => running ? <div key={s.id} className="border border-line rounded-lg p-3 mb-2 text-sm">
         <div className="font-medium">Step {s.num}: {s.action}</div><div className="text-mute mb-2">Expected: {s.expected}</div>

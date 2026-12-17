@@ -65,7 +65,7 @@ export const resetDb = () => localStorage.removeItem(KEY);
 
 const fail = (message: string): never => { throw new Error(message); };
 const PERMS: Record<string, string[]> = {
-  view: ['Project Manager', 'Developer', 'QA Analyst'], manage: ['Project Manager'], author: ['Project Manager', 'QA Analyst'], execute: ['QA Analyst'],
+  view: ['Project Manager', 'Developer', 'QA Analyst'], manage: ['Project Manager'], author: ['Project Manager', 'QA Analyst'], execute: ['Project Manager', 'Developer', 'QA Analyst'],
 };
 const auth = (db: Row, uid: number, pid: number, perm: string) => {
   const m = db.memberships.find((x: Row) => x.user_id === uid && x.project_id === pid);
@@ -85,7 +85,7 @@ function model(db: Row, pid: number) {
   const tcs = db.tcs.filter((t: Row) => t.project_id === pid).sort((a: Row, b: Row) => a.code.localeCompare(b.code));
   const tcIds = new Set(tcs.map((t: Row) => t.id));
   const latest = new Map<number, Row>(); db.results.forEach((x: Row) => latest.set(x.step_id, x));
-  const steps = db.steps.filter((s: Row) => tcIds.has(s.test_case_id)).sort((a: Row, b: Row) => a.test_case_id - b.test_case_id || a.num - b.num)
+  const steps = db.steps.filter((s: Row) => tcIds.has(s.test_case_id) && s.active !== false).sort((a: Row, b: Row) => a.test_case_id - b.test_case_id || a.num - b.num)
     .map((s: Row) => ({ ...s, status: latest.get(s.id)?.status ?? null, actual: latest.get(s.id)?.actual ?? null }));
   const runs = db.runs.filter((r: Row) => tcIds.has(r.test_case_id)).sort((a: Row, b: Row) => b.id - a.id).map((r: Row) => {
     const t = tcs.find((x: Row) => x.id === r.test_case_id), q = reqs.find((x: Row) => x.id === t.requirement_id), e = q && epics.find((x: Row) => x.id === q.epic_id);
@@ -184,8 +184,18 @@ export async function request(path: string, uid: number | null, method: string, 
     if (!body.title || !steps.length) fail('A title and at least one step are required');
     const t = { id: db.seq.tc++, project_id: pid, requirement_id: body.requirement_id || null, code: nextCode('TC', db.tcs.filter((x: Row) => x.project_id === pid).map((x: Row) => x.code)),
       title: body.title, description: body.description || '', preconditions: body.preconditions || '', expected: body.expected || '' };
-    db.tcs.push(t); steps.forEach((s: Row, i: number) => db.steps.push({ id: db.seq.step++, test_case_id: t.id, num: i + 1, action: s.action, expected: s.expected || '' }));
+    db.tcs.push(t); steps.forEach((s: Row, i: number) => db.steps.push({ id: db.seq.step++, test_case_id: t.id, num: i + 1, action: s.action, expected: s.expected || '', active: true }));
     return save_({ id: t.id });
+  }
+  if (route(/^\/test-cases\/(\d+)$/, 'PUT')) {
+    const id = +m![1]; auth(db, u, tcProject(db, id), 'author');
+    const steps = (body.steps || []).filter((s: Row) => s.action?.trim());
+    if (!body.title?.trim() || !steps.length) fail('A title and at least one step are required');
+    const testCase = db.tcs.find((t: Row) => t.id === id);
+    Object.assign(testCase, { title: body.title.trim(), description: body.description || '', preconditions: body.preconditions || '', expected: body.expected || '' });
+    db.steps.filter((s: Row) => s.test_case_id === id && s.active !== false).forEach((s: Row) => { s.active = false; });
+    steps.forEach((s: Row, i: number) => db.steps.push({ id: db.seq.step++, test_case_id: id, num: i + 1, action: s.action.trim(), expected: s.expected?.trim() || '', active: true }));
+    return save_({ ok: true });
   }
   if (route(/^\/test-cases\/(\d+)\/link$/, 'PUT')) {
     const id = +m![1]; const pid = tcProject(db, id); auth(db, u, pid, 'manage');
