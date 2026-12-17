@@ -248,7 +248,7 @@ function EpicD() {
   const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid } = useApp();
   const e = by(m.epics, id); if (!e) return <NF />; const s = by(m.sprints, e.sprint_id); const c = d.statEpic(e);
   return <Page crumbs={[['Overview', '/'], ['Traceability Tree', '/tree'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code]]} title={`${e.code}: ${e.title}`}
-    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${e.code}? Its ${d.reqsOf(e).length} requirements will be deleted and their test cases unlinked.`) && await act(() => api(`/epics/${e.id}`, uid, 'DELETE'), 'Epic deleted')) nav('/tree'); }}><Trash2 size={14} />Delete</button>}>
+    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${e.code}? Its ${d.reqsOf(e).length} requirements will be deleted and their test cases unlinked.`) && await act(() => api(`/epics/${e.id}`, uid, 'DELETE'), 'Epic deleted')) nav('/tree'); }}><Trash2 size={14} />Delete epic</button>}>
     <Section title="Epic"><p className="text-sm mb-4">{e.description || 'No description.'}</p>
       <div className="grid grid-cols-3 gap-4 mb-4"><Meta k="Sprint" v={s ? <Link className="text-brand" to={`/s/${s.id}`}>{s.name}</Link> : 'Unassigned'} /><Meta k="Requirements" v={d.reqsOf(e).length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
       <Bar c={c} /><Counts c={c} /></Section>
@@ -266,7 +266,7 @@ function ReqD() {
   const r = by(m.reqs, id); if (!r) return <NF />;
   const e = by(m.epics, r.epic_id); const s = by(m.sprints, e.sprint_id); const tcs = d.tcsOf(r); const free = m.tcs.filter((t: any) => !t.requirement_id);
   return <Page crumbs={[['Overview', '/'], ['Requirements', '/requirements'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code, `/e/${e.id}`], [r.code]]} title={`${r.code}: ${r.title}`} badge={<Badge s={d.reqSt(r)} />}
-    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${r.code}? Its test cases will be unlinked.`) && await act(() => api(`/requirements/${r.id}`, uid, 'DELETE'), 'Requirement deleted')) nav('/requirements'); }}><Trash2 size={14} />Delete</button>}>
+    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${r.code}? Its test cases will be unlinked.`) && await act(() => api(`/requirements/${r.id}`, uid, 'DELETE'), 'Requirement deleted')) nav('/requirements'); }}><Trash2 size={14} />Delete requirement</button>}>
     <Section title="Details"><p className="text-sm mb-4">{r.description || 'No description.'}</p>
       <div className="grid grid-cols-4 gap-4"><Meta k="Priority" v={r.priority} /><Meta k="Epic" v={<Link className="text-brand" to={`/e/${e.id}`}>{e.code}: {e.title}</Link>} /><Meta k="Sprint" v={s?.name ?? '—'} /><Meta k="Status" v={<Badge s={d.reqSt(r)} />} /></div></Section>
     <Section title="Acceptance criteria">{lines(r.criteria).length ? <ul className="list-disc pl-5 text-sm space-y-1">{lines(r.criteria).map((l, i) => <li key={i}>{l}</li>)}</ul> : <p className="text-sm text-mute">None recorded.</p>}</Section>
