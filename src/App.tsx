@@ -24,7 +24,9 @@ function Login() {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const { projects, pid, setPid, project, role, setUid, users, uid } = useApp();
+  const { projects, pid, setPid, project, role, setUid, users, uid, act } = useApp();
+  const [projectMenu, setProjectMenu] = useState(false);
+  const [creatingProject, setCreatingProject] = useState(false);
   const me = by(users, uid);
   const link = ({ isActive }: any) => `px-3 py-1.5 rounded-lg text-sm ${isActive ? 'bg-mint text-brand font-medium' : 'text-mute hover:text-ink'}`;
   return (
@@ -32,12 +34,24 @@ function Shell({ children }: { children: ReactNode }) {
       <header className="bg-white border-b border-line sticky top-0 z-40">
         <div className="max-w-[1400px] mx-auto px-6 h-14 flex items-center gap-6">
           <Link to="/" aria-label="testa home"><Logo /></Link>
-          <label className="flex items-center gap-2 text-sm border border-line rounded-lg px-2 py-1">
-            <i className="w-2 h-2 rounded-full bg-brand" /><span className="sr-only">Project</span>
-            <select aria-label="Active project" value={pid ?? ''} onChange={e => setPid(Number(e.target.value))} className="bg-transparent outline-none">
-              {projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select><span className="text-xs text-brand">{PROJECT_STATUS[project?.status] ?? ''}</span>
-          </label>
+          <div className="relative">
+            <button aria-haspopup="menu" aria-expanded={projectMenu} onClick={() => setProjectMenu(v => !v)} className="flex items-center gap-2 text-sm border border-line rounded-lg px-2 py-1.5 bg-white hover:border-brand">
+              <i className="w-2 h-2 rounded-full bg-brand" />
+              <span className="max-w-48 truncate">{project?.name ?? 'Select project'}</span>
+              <span className="text-xs text-brand">{PROJECT_STATUS[project?.status] ?? ''}</span>
+            </button>
+            {projectMenu && <div role="menu" className="absolute left-0 top-11 z-50 w-72 card p-2 shadow-lg">
+              {projects.map((p: any) => <button key={p.id} role="menuitem" onClick={() => { setPid(p.id); setProjectMenu(false); setCreatingProject(false); }} className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${p.id === pid ? 'bg-mint text-brand' : 'hover:bg-slate-50'}`}>
+                <i className={`w-2 h-2 rounded-full ${p.id === pid ? 'bg-brand' : 'bg-slate-300'}`} /><span className="truncate">{p.name}</span></button>)}
+              {!creatingProject && <button onClick={() => setCreatingProject(true)} className="w-full mt-1 border-t border-line px-3 pt-3 pb-2 text-left text-sm font-medium text-brand flex items-center gap-2"><Plus size={15} />Create a new project</button>}
+              {creatingProject && <div className="mt-2 border-t border-line pt-3 px-1">
+                <Form label="Create project" submit={async (v: any) => { const r = await act(() => api('/projects', uid, 'POST', v), 'Project created'); if (r?.id) { setPid(r.id); setCreatingProject(false); setProjectMenu(false); } }} fields={[
+                  { name: 'name', label: 'Project name', required: true },
+                  { name: 'description', label: 'Description', type: 'textarea' },
+                  { name: 'status', label: 'Status', type: 'select', defaultValue: 'active', options: [['active', 'Active'], ['on_hold', 'On hold'], ['archived', 'Archived']] }]} />
+              </div>}
+            </div>}
+          </div>
           <nav className="flex gap-1 mx-auto">
             <NavLink to="/" end className={link}>Overview</NavLink><NavLink to="/tree" className={link}>Traceability Tree</NavLink>
             <NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
@@ -177,8 +191,12 @@ const Section = ({ title, children }: any) => <section className="card p-5 mb-4"
 const Meta = ({ k, v }: any) => <div><div className="text-xs text-mute">{k}</div><div className="text-sm">{v}</div></div>;
 
 function ProjectD() {
+  const nav = useNavigate();
   const { model: m, d, project, can, act, uid, pid } = useApp(); const all = d.statAll();
-  return <Page crumbs={[['Overview', '/'], [project.name]]} title={project.name} badge={<Badge s={project.status} />}>
+  return <Page crumbs={[['Overview', '/'], [project.name]]} title={project.name} badge={<Badge s={project.status} />}
+    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
+      if (confirm(`Delete ${project.name}? This will delete its sprints, epics, requirements, test cases and runs.`) && await act(() => api(`/projects/${pid}`, uid, 'DELETE'), 'Project deleted')) nav('/');
+    }}><Trash2 size={14} />Delete project</button>}>
     <Section title="Project overview"><p className="text-sm mb-4">{project.description}</p>
       <div className="grid grid-cols-4 gap-4"><Meta k="Your role" v={project.role} /><Meta k="Sprints" v={m.sprints.length} /><Meta k="Epics" v={m.epics.length} /><Meta k="Requirements" v={m.reqs.length} /></div>
       <div className="mt-4"><Bar c={all} /><Counts c={all} /></div></Section>
@@ -191,10 +209,13 @@ function ProjectD() {
 }
 
 function SprintD() {
-  const { id } = useParams(); const { model: m, d, can, act, uid, pid, project } = useApp();
+  const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid, pid, project } = useApp();
   const s = by(m.sprints, id); if (!s) return <NF />; const c = d.statSprint(s);
   const eps = d.epicsOf(s);
-  return <Page crumbs={[['Overview', '/'], ['Sprints', '/sprints'], [s.name]]} title={s.name} badge={<Badge s={s.status} />}>
+  return <Page crumbs={[['Overview', '/'], ['Sprints', '/sprints'], [s.name]]} title={s.name} badge={<Badge s={s.status} />}
+    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
+      if (confirm(`Delete ${s.name}? Its epics will be kept and moved to Unassigned.`) && await act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted')) nav('/sprints');
+    }}><Trash2 size={14} />Delete sprint</button>}>
     <Section title="Sprint information"><div className="grid grid-cols-4 gap-4 mb-4"><Meta k="Dates" v={dates(s)} /><Meta k="Epics" v={eps.length} /><Meta k="Requirements" v={eps.flatMap(d.reqsOf).length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
       <p className="text-sm mb-1"><b>Goal:</b> {s.goal || '—'}</p><Bar c={c} /><Counts c={c} /></Section>
     <Section title="Epics and requirements">{!eps.length ? <p className="text-sm text-mute">No epics in this sprint.</p> : eps.map((e: any) => <div key={e.id} className="mb-3">
@@ -215,8 +236,10 @@ function Sprints() {
   const { model: m, d, can, act, uid, pid } = useApp();
   return <Page crumbs={[['Overview', '/'], ['Sprints']]} title="Sprints">
     {!m.sprints.length ? <Empty>No sprints yet.</Empty> : <div className="grid md:grid-cols-2 gap-4 mb-8">{m.sprints.map((s: any) => { const c = d.statSprint(s); return (
-      <Link key={s.id} to={`/s/${s.id}`} className="card p-4 hover:border-brand block"><div className="flex justify-between font-medium">{s.name}<Badge s={s.status} /></div>
-        <div className="text-xs text-mute mb-2">{dates(s)} · {d.epicsOf(s).length} epics</div><p className="text-sm mb-3">{s.goal}</p><Bar c={c} /><Counts c={c} /></Link>); })}</div>}
+      <div key={s.id} className="card p-4 hover:border-brand"><div className="flex justify-between font-medium"><Link to={`/s/${s.id}`} className="hover:text-brand">{s.name}</Link><div className="flex items-center gap-2"><Badge s={s.status} />{can('manage') && <button aria-label={`Delete ${s.name}`} className="text-[#EF4444] hover:bg-red-50 rounded p-1" onClick={() => {
+        if (confirm(`Delete ${s.name}? Its epics will be kept and moved to Unassigned.`)) act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted');
+      }}><Trash2 size={14} /></button>}</div></div>
+        <Link to={`/s/${s.id}`} className="block"><div className="text-xs text-mute mb-2 mt-1">{dates(s)} · {d.epicsOf(s).length} epics</div><p className="text-sm mb-3">{s.goal}</p><Bar c={c} /><Counts c={c} /></Link></div>); })}</div>}
     {can('manage') && <Section title="New sprint"><Form label="Create sprint" submit={(v: any) => act(() => api(`/projects/${pid}/sprints`, uid, 'POST', v), 'Sprint created')} fields={sprintFields()} /></Section>}
   </Page>;
 }
@@ -264,7 +287,7 @@ function ReqD() {
 }
 
 function TcD() {
-  const { id } = useParams(); const { model: m, d, can, act, uid } = useApp();
+  const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid } = useApp();
   const [running, setRunning] = useState(false); const [dr, setDr] = useState<any>({}); const [notes, setNotes] = useState('');
   const t = by(m.tcs, id); if (!t) return <NF />;
   const r = by(m.reqs, t.requirement_id); const e = r && by(m.epics, r.epic_id); const s = e && by(m.sprints, e.sprint_id); const steps = d.stepsOf(t);
@@ -276,7 +299,12 @@ function TcD() {
   };
   return <Page crumbs={[['Overview', '/'], ...(r ? [['Requirements', '/requirements'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code, `/e/${e.id}`], [r.code, `/r/${r.id}`]] : [['Requirements', '/requirements']]), [t.code]]}
     title={`${t.code}: ${t.title}`} badge={<Badge s={d.tcSt(t)} />}
-    actions={can('execute') && !running && <button className="btn btn-primary" onClick={() => setRunning(true)}><Play size={14} />Start test run</button>}>
+    actions={<>
+      {can('execute') && !running && <button className="btn btn-primary" onClick={() => setRunning(true)}><Play size={14} />Start test run</button>}
+      {can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
+        if (confirm(`Delete ${t.code}? Its steps and test runs will be deleted.`) && await act(() => api(`/test-cases/${t.id}`, uid, 'DELETE'), 'Test case deleted')) nav(r ? `/r/${r.id}` : '/requirements');
+      }}><Trash2 size={14} />Delete test case</button>}
+    </>}>
     <Section title="Details"><p className="text-sm mb-4">{t.description}</p><div className="grid grid-cols-3 gap-4">
       <Meta k="Linked requirement" v={r ? <Link className="text-brand" to={`/r/${r.id}`}>{r.code}: {r.title}</Link> : 'Not linked'} /><Meta k="Preconditions" v={t.preconditions || '—'} /><Meta k="Expected result" v={t.expected || '—'} /></div></Section>
     <Section title={running ? 'Execute steps' : 'Steps'}>
@@ -316,10 +344,13 @@ function Runs() {
 const steps = (m: any, tc: number) => m.steps.filter((s: any) => s.test_case_id === tc).length;
 
 function RunD() {
-  const { id } = useParams(); const { model: m } = useApp();
+  const { id } = useParams(); const nav = useNavigate(); const { model: m, can, act, uid } = useApp();
   const x = by(m.runs, id); if (!x) return <NF />;
   const res = m.results.filter((r: any) => r.run_id === x.id);
-  return <Page crumbs={[['Overview', '/'], ['Test Runs', '/runs'], [`Run #${x.id}`]]} title={`Run #${x.id}`} badge={<Badge s={x.failed ? 'failed' : 'passed'} />}>
+  return <Page crumbs={[['Overview', '/'], ['Test Runs', '/runs'], [`Run #${x.id}`]]} title={`Run #${x.id}`} badge={<Badge s={x.failed ? 'failed' : 'passed'} />}
+    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
+      if (confirm(`Delete run #${x.id}?`) && await act(() => api(`/runs/${x.id}`, uid, 'DELETE'), 'Test run deleted')) nav('/runs');
+    }}><Trash2 size={14} />Delete run</button>}>
     <Section title="Execution summary"><div className="grid grid-cols-4 gap-4"><Meta k="Test case" v={<Link className="text-brand" to={`/t/${x.tc_id}`}>{x.code}: {x.title}</Link>} /><Meta k="Sprint" v={by(m.sprints, x.sprint_id)?.name ?? '—'} />
       <Meta k="Executed" v={`${new Date(x.executed_at).toLocaleString()} by ${x.by}`} /><Meta k="Success rate" v={`${x.total ? Math.round(x.passed / x.total * 100) : 0}% (${x.passed}/${x.total})`} /></div>
       {x.notes && <p className="text-sm mt-4"><b>Notes:</b> {x.notes}</p>}</Section>

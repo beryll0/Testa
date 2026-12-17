@@ -30,7 +30,7 @@ const seed = (): Row => {
   add(3, 4, () => ['passed', 'As expected']); add(4, 8, () => ['passed', 'As expected']);
   const R = (a: any[]) => ({ id: a[0], epic_id: a[1], code: a[2], title: a[3], description: a[4], priority: a[5], criteria: a[6] });
   return {
-    seq: { sprint: 10, epic: 10, req: 20, tc: 20, step: 1000, run: 100, result: 1000 },
+    seq: { project: 10, sprint: 10, epic: 10, req: 20, tc: 20, step: 1000, run: 100, result: 1000 },
     users: [[1, 'Alex Morgan', 'alex@testa.dev'], [2, 'Dana Lee', 'dana@testa.dev'], [3, 'Sam Rivera', 'sam@testa.dev']].map(a => ({ id: a[0], name: a[1], email: a[2] })),
     projects: [{ id: 1, name: 'CloudCommerce Platform', description: 'Multi-tenant e-commerce platform: auth, payments and order management.', status: 'active' },
       { id: 2, name: 'Atlas Mobile App', description: 'Companion mobile app for field teams.', status: 'active' }],
@@ -111,6 +111,35 @@ export async function request(path: string, uid: number | null, method: string, 
   if (route(/^\/me\/projects$/, 'GET'))
     return db.memberships.filter((x: Row) => x.user_id === u).map((x: Row) => ({ ...db.projects.find((p: Row) => p.id === x.project_id), role: x.role }));
   if (route(/^\/projects\/(\d+)\/model$/, 'GET')) { const pid = +m![1]; auth(db, u, pid, 'view'); return model(db, pid); }
+  if (route(/^\/projects$/, 'POST')) {
+    if (!u) fail('You must be signed in');
+    if (!body.name?.trim()) fail('Project name is required');
+    const status = body.status || 'active';
+    if (!['active', 'on_hold', 'archived'].includes(status)) fail('Unknown project status');
+    if (!db.seq.project) db.seq.project = 10;
+    const pid = db.seq.project++;
+    db.projects.push({ id: pid, name: body.name.trim(), description: body.description || '', status });
+    db.memberships.push({ project_id: pid, user_id: u, role: 'Project Manager' });
+    return save_({ id: pid });
+  }
+  if (route(/^\/projects\/(\d+)$/, 'DELETE')) {
+    const pid = +m![1]; auth(db, u, pid, 'manage');
+    const epicIds = new Set(db.epics.filter((e: Row) => e.project_id === pid).map((e: Row) => e.id));
+    const reqIds = new Set(db.reqs.filter((r: Row) => epicIds.has(r.epic_id)).map((r: Row) => r.id));
+    const tcIds = new Set(db.tcs.filter((t: Row) => t.project_id === pid).map((t: Row) => t.id));
+    const stepIds = new Set(db.steps.filter((s: Row) => tcIds.has(s.test_case_id)).map((s: Row) => s.id));
+    const runIds = new Set(db.runs.filter((r: Row) => tcIds.has(r.test_case_id)).map((r: Row) => r.id));
+    db.projects = db.projects.filter((p: Row) => p.id !== pid);
+    db.memberships = db.memberships.filter((x: Row) => x.project_id !== pid);
+    db.sprints = db.sprints.filter((s: Row) => s.project_id !== pid);
+    db.epics = db.epics.filter((e: Row) => e.project_id !== pid);
+    db.reqs = db.reqs.filter((r: Row) => !reqIds.has(r.id));
+    db.tcs = db.tcs.filter((t: Row) => t.project_id !== pid);
+    db.steps = db.steps.filter((s: Row) => !stepIds.has(s.id));
+    db.runs = db.runs.filter((r: Row) => !runIds.has(r.id));
+    db.results = db.results.filter((r: Row) => !runIds.has(r.run_id) && !stepIds.has(r.step_id));
+    return save_({ ok: true });
+  }
 
   if (route(/^\/projects\/(\d+)\/sprints$/, 'POST')) {
     const pid = +m![1]; auth(db, u, pid, 'manage');
@@ -121,6 +150,12 @@ export async function request(path: string, uid: number | null, method: string, 
   if (route(/^\/sprints\/(\d+)$/, 'PUT')) {
     const id = +m![1]; auth(db, u, sprintProject(db, id), 'manage');
     Object.assign(db.sprints.find((s: Row) => s.id === id), { name: body.name, goal: body.goal, start_date: body.start_date, end_date: body.end_date, status: body.status }); return save_({ ok: true });
+  }
+  if (route(/^\/sprints\/(\d+)$/, 'DELETE')) {
+    const id = +m![1]; auth(db, u, sprintProject(db, id), 'manage');
+    db.epics.forEach((e: Row) => { if (e.sprint_id === id) e.sprint_id = null; });
+    db.sprints = db.sprints.filter((s: Row) => s.id !== id);
+    return save_({ ok: true });
   }
   if (route(/^\/projects\/(\d+)\/epics$/, 'POST')) {
     const pid = +m![1]; auth(db, u, pid, 'manage'); if (!body.title) fail('Title is required');
@@ -167,6 +202,22 @@ export async function request(path: string, uid: number | null, method: string, 
     const run = { id: db.seq.run++, test_case_id: id, executed_by: u, executed_at: new Date().toISOString(), notes: body.notes || '' }; db.runs.push(run);
     results.forEach(r => db.results.push({ id: db.seq.result++, run_id: run.id, step_id: r.step_id, status: r.status, actual: r.actual || '' }));
     return save_({ run_id: run.id });
+  }
+  if (route(/^\/test-cases\/(\d+)$/, 'DELETE')) {
+    const id = +m![1]; auth(db, u, tcProject(db, id), 'manage');
+    const runIds = new Set(db.runs.filter((r: Row) => r.test_case_id === id).map((r: Row) => r.id));
+    db.steps = db.steps.filter((s: Row) => s.test_case_id !== id);
+    db.runs = db.runs.filter((r: Row) => r.test_case_id !== id);
+    db.results = db.results.filter((r: Row) => !runIds.has(r.run_id));
+    db.tcs = db.tcs.filter((t: Row) => t.id !== id);
+    return save_({ ok: true });
+  }
+  if (route(/^\/runs\/(\d+)$/, 'DELETE')) {
+    const id = +m![1]; const run = db.runs.find((r: Row) => r.id === id) ?? fail('test run not found');
+    auth(db, u, tcProject(db, run.test_case_id), 'manage');
+    db.runs = db.runs.filter((r: Row) => r.id !== id);
+    db.results = db.results.filter((r: Row) => r.run_id !== id);
+    return save_({ ok: true });
   }
   if (route(/^\/projects\/(\d+)$/, 'PUT')) {
     const pid = +m![1]; auth(db, u, pid, 'manage');
