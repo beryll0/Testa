@@ -84,8 +84,13 @@ export function Provider({ children }: { children: ReactNode }) {
 // ---- Presentational helpers ----
 export const Logo = ({ icon }: { icon?: boolean }) => (
   <span className="inline-flex items-center gap-2">
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="#059669" />
-      <g fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M8 9h16M16 9v6M16 15l-5 5M16 15l5 5" /><path d="M9 21.5l2 2 3.5-4" /></g></svg>
+    <svg width="30" height="30" viewBox="0 0 256 256" aria-hidden>
+      <rect x="8" y="8" width="240" height="240" rx="54" fill="#059669" />
+      <path d="M72 83 H184 M128 83 V174" fill="none" stroke="#FFFFFF" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="72" cy="83" r="17" fill="#059669" stroke="#FFFFFF" strokeWidth="11" />
+      <circle cx="184" cy="83" r="17" fill="#059669" stroke="#FFFFFF" strokeWidth="11" />
+      <circle cx="128" cy="174" r="17" fill="#059669" stroke="#FFFFFF" strokeWidth="11" />
+    </svg>
     {!icon && <span className="text-xl font-semibold tracking-tight text-slate-800">testa</span>}
   </span>
 );
