@@ -286,7 +286,10 @@ const Meta = ({ k, v }: any) => <div><div className="text-xs text-mute">{k}</div
 
 function ProjectD() {
   const nav = useNavigate();
-  const { model: m, d, project, can, act, uid, pid } = useApp(); const all = d.statAll();
+  const { model: m, d, project, can, act, uid, pid, users } = useApp(); const all = d.statAll();
+  const memberIds = new Set(m.members.map((member: any) => member.id));
+  const availableUsers = users.filter((user: any) => !memberIds.has(user.id));
+  const managerCount = m.members.filter((member: any) => member.role === 'Project Manager').length;
   return <Page crumbs={[['Overview', '/'], [project.name]]} title={project.name} badge={<Badge s={project.status} />}
     actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
       if (confirm(`Delete ${project.name}? This will delete its sprints, epics, requirements, test cases and runs.`) && await act(() => api(`/projects/${pid}`, uid, 'DELETE'), 'Project deleted')) nav('/');
@@ -294,7 +297,28 @@ function ProjectD() {
     <Section title="Project overview"><p className="text-sm mb-4">{project.description}</p>
       <div className="grid grid-cols-4 gap-4"><Meta k="Your role" v={project.role} /><Meta k="Sprints" v={m.sprints.length} /><Meta k="Epics" v={m.epics.length} /><Meta k="Requirements" v={m.reqs.length} /></div>
       <div className="mt-4"><Bar c={all} /><Counts c={all} /></div></Section>
-    <Section title="Members">{m.members.map((u: any) => <div key={u.id} className="text-sm py-1">{u.name} <span className="text-mute">— {u.role}</span></div>)}</Section>
+    <Section title={`Members (${m.members.length})`}>
+      <div className="divide-y divide-line">
+        {m.members.map((member: any) => <div key={member.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+          <div>{member.name} <span className="text-mute">— {member.role}</span></div>
+          {can('manage') && <button type="button" disabled={member.id === uid || (member.role === 'Project Manager' && managerCount === 1)}
+            aria-label={`Remove ${member.name}`} title={member.id === uid ? 'You cannot remove yourself' : member.role === 'Project Manager' && managerCount === 1 ? 'A project must have at least one Project Manager' : 'Remove member'}
+            onClick={() => {
+              if (confirm(`Remove ${member.name} from ${project.name}?`))
+                act(() => api(`/projects/${pid}/members/${member.id}`, uid, 'DELETE'), 'Member removed');
+            }} className="btn text-[#EF4444] disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={14} />Remove</button>}
+        </div>)}
+      </div>
+      {can('manage') && <div className="mt-4 border-t border-line pt-4">
+        <h3 className="mb-3 text-sm font-medium">Add a member</h3>
+        {availableUsers.length
+          ? <Form label="Add member" submit={(v: any) => act(() => api(`/projects/${pid}/members`, uid, 'POST', v), 'Member added')} fields={[
+            { name: 'user_id', label: 'User', type: 'select', required: true, options: availableUsers.map((user: any) => [user.id, `${user.name} (${user.email})`]) },
+            { name: 'role', label: 'Role', type: 'select', required: true, defaultValue: 'Developer', options: [['Project Manager', 'Project Manager'], ['Developer', 'Developer'], ['QA Analyst', 'QA Analyst']] },
+          ]} />
+          : <p className="text-sm text-mute">All available users are already members of this project.</p>}
+      </div>}
+    </Section>
     {can('manage') && <Section title="Edit project"><Form key={project.name + project.description + project.status} label="Save project" submit={(v: any) => act(() => api(`/projects/${pid}`, uid, 'PUT', v), 'Project saved')} fields={[
       { name: 'name', label: 'Name', required: true, defaultValue: project.name },
       { name: 'status', label: 'Status', type: 'select', defaultValue: project.status, options: Object.entries(PROJECT_STATUS) },

@@ -118,6 +118,25 @@ export async function request(path: string, uid: number | null, method: string, 
   if (route(/^\/me\/projects$/, 'GET'))
     return db.memberships.filter((x: Row) => x.user_id === u).map((x: Row) => ({ ...db.projects.find((p: Row) => p.id === x.project_id), role: x.role }));
   if (route(/^\/projects\/(\d+)\/model$/, 'GET')) { const pid = +m![1]; auth(db, u, pid, 'view'); return model(db, pid); }
+  if (route(/^\/projects\/(\d+)\/members$/, 'POST')) {
+    const pid = +m![1]; auth(db, u, pid, 'manage');
+    const userId = Number(body.user_id);
+    if (!Number.isInteger(userId) || !db.users.some((user: Row) => user.id === userId)) fail('Choose a valid user');
+    if (!PERMS.view.includes(body.role)) fail('Choose a valid project role');
+    if (db.memberships.some((membership: Row) => membership.project_id === pid && membership.user_id === userId)) fail('This user is already a project member');
+    db.memberships.push({ project_id: pid, user_id: userId, role: body.role });
+    return save_({ ok: true });
+  }
+  if (route(/^\/projects\/(\d+)\/members\/(\d+)$/, 'DELETE')) {
+    const pid = +m![1], userId = +m![2]; auth(db, u, pid, 'manage');
+    if (userId === u) fail('You cannot remove your own project membership');
+    const membership = db.memberships.find((item: Row) => item.project_id === pid && item.user_id === userId);
+    if (!membership) fail('This user is not a member of the project');
+    if (membership.role === 'Project Manager' && db.memberships.filter((item: Row) => item.project_id === pid && item.role === 'Project Manager').length === 1)
+      fail('A project must have at least one Project Manager');
+    db.memberships = db.memberships.filter((item: Row) => item !== membership);
+    return save_({ ok: true });
+  }
   if (route(/^\/projects$/, 'POST')) {
     if (!u) fail('You must be signed in');
     if (!body.name?.trim()) fail('Project name is required');
