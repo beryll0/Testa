@@ -4,7 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="initial backend creation" />
+    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="initial backend creation">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pom.xml" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -40,23 +43,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0" />
-      <entry key="MS500" value="1.00005365231695" />
-      <entry key="S2" value="1.0855848946431037" />
-      <entry key="S5" value="1.3740751408655674" />
-      <entry key="S10" value="1.6116168251982343" />
-      <entry key="S30" value="1.848848965784692" />
-      <entry key="S60" value="1.9334266632237318" />
-      <entry key="M2" value="2.4392613002321077" />
-      <entry key="M5" value="6.3440118382686554" />
-      <entry key="M10" value="11.093696738649973" />
-      <entry key="M15" value="13.626983184602702" />
-      <entry key="M30" value="16.8638731003782" />
-      <entry key="H1" value="18.80533912778333" />
-      <entry key="H2" value="19.869049905732165" />
-      <entry key="H4" value="20.42586033095478" />
-      <entry key="D1" value="20.903083938241092" />
-      <entry key="W1" value="20.98612452048949" />
+      <entry key="MS100" value="1.0272775858488667" />
+      <entry key="MS500" value="1.7600608016528025" />
+      <entry key="S2" value="4.143825051469595" />
+      <entry key="S5" value="6.400383601326967" />
+      <entry key="S10" value="7.8230700604143335" />
+      <entry key="S30" value="9.15986055142809" />
+      <entry key="S60" value="9.574308181935965" />
+      <entry key="M2" value="10.240805683985009" />
+      <entry key="M5" value="14.212576085331344" />
+      <entry key="M10" value="18.99641958249174" />
+      <entry key="M15" value="21.550900632461893" />
+      <entry key="M30" value="24.81865173715862" />
+      <entry key="H1" value="26.78057396688236" />
+      <entry key="H2" value="27.856076940371526" />
+      <entry key="H4" value="28.41921930302306" />
+      <entry key="D1" value="28.901955022218306" />
+      <entry key="W1" value="28.985962697922837" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -78,24 +81,27 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9526379980439373" />
-      <entry key="MS500" value="0.9903949848306316" />
-      <entry key="S2" value="1.0825411903836255" />
-      <entry key="S5" value="1.372017774803811" />
-      <entry key="S10" value="1.610242112491978" />
-      <entry key="S30" value="1.8482754827451722" />
-      <entry key="S60" value="1.9331212437718805" />
-      <entry key="M2" value="2.4390830851401972" />
-      <entry key="M5" value="6.3438697704714295" />
-      <entry key="M10" value="11.093582846623844" />
-      <entry key="M15" value="13.62689201536269" />
-      <entry key="M30" value="16.86381777596599" />
-      <entry key="H1" value="18.80530854391565" />
-      <entry key="H2" value="19.869033813309567" />
-      <entry key="H4" value="20.42585207521575" />
-      <entry key="D1" value="20.90308253235331" />
-      <entry key="W1" value="20.986124318904327" />
+      <entry key="MS100" value="0.9991870912592203" />
+      <entry key="MS500" value="1.750532283833625" />
+      <entry key="S2" value="4.133583237140455" />
+      <entry key="S5" value="6.390401408066197" />
+      <entry key="S10" value="7.815907927903715" />
+      <entry key="S30" value="9.15675990760417" />
+      <entry key="S60" value="9.572647426468384" />
+      <entry key="M2" value="10.239925963807918" />
+      <entry key="M5" value="14.212148075751498" />
+      <entry key="M10" value="18.996161711744378" />
+      <entry key="M15" value="21.550713193739057" />
+      <entry key="M30" value="24.818548106918776" />
+      <entry key="H1" value="26.78051917973553" />
+      <entry key="H2" value="27.856048732537005" />
+      <entry key="H4" value="28.419204985970456" />
+      <entry key="D1" value="28.901952605595728" />
+      <entry key="W1" value="28.985962351934155" />
     </decayedShown>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="CurrentFile" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 2,
@@ -106,26 +112,27 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;backend-development&quot;,
-    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;1&quot;,
-    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;reference.settings.project.maven.repository.indices&quot;,
-    &quot;ts.external.directory.path&quot;: &quot;/Users/emresurgun/Desktop/Testa/frontend/node_modules/typescript/lib&quot;,
-    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.MCP Project settings loaded": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "git-widget-placeholder": "backend-development",
+    "git.auto.fetch.suggestion.counter": "1",
+    "kotlin-language-version-configured": "true",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "reference.settings.project.maven.repository.indices",
+    "ts.external.directory.path": "/Users/emresurgun/Desktop/Testa/frontend/node_modules/typescript/lib",
+    "vue.rearranger.settings.migration": "true"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="MoveFile.RECENT_KEYS">
       <recent name="$PROJECT_DIR$/Frontend" />
@@ -158,7 +165,7 @@
       <updated>1797621009044</updated>
       <workItem from="1797621010060" duration="1055000" />
       <workItem from="1797622081874" duration="5455000" />
-      <workItem from="1797677698432" duration="3185000" />
+      <workItem from="1797677698432" duration="3663000" />
     </task>
     <task id="LOCAL-00001" summary="initial backend creation">
       <option name="closed" value="true" />
@@ -168,7 +175,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797683983066</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="initial backend creation">
+      <option name="closed" value="true" />
+      <created>1797684002092</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1797684002092</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
