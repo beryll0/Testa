@@ -4,10 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="initial backend creation">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pom.xml" afterDir="false" />
-    </list>
+    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="Added spring security dependency and security config" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -43,23 +40,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0272775858488667" />
-      <entry key="MS500" value="1.7600608016528025" />
-      <entry key="S2" value="4.143825051469595" />
-      <entry key="S5" value="6.400383601326967" />
-      <entry key="S10" value="7.8230700604143335" />
-      <entry key="S30" value="9.15986055142809" />
-      <entry key="S60" value="9.574308181935965" />
-      <entry key="M2" value="10.240805683985009" />
-      <entry key="M5" value="14.212576085331344" />
-      <entry key="M10" value="18.99641958249174" />
-      <entry key="M15" value="21.550900632461893" />
-      <entry key="M30" value="24.81865173715862" />
-      <entry key="H1" value="26.78057396688236" />
-      <entry key="H2" value="27.856076940371526" />
-      <entry key="H4" value="28.41921930302306" />
-      <entry key="D1" value="28.901955022218306" />
-      <entry key="W1" value="28.985962697922837" />
+      <entry key="MS100" value="1.029587611363825" />
+      <entry key="MS500" value="1.6552294175519744" />
+      <entry key="S2" value="3.546319284475691" />
+      <entry key="S5" value="5.8624876944185855" />
+      <entry key="S10" value="8.02454198277608" />
+      <entry key="S30" value="10.80889353441957" />
+      <entry key="S60" value="11.817925488175659" />
+      <entry key="M2" value="12.55347263735054" />
+      <entry key="M5" value="15.508035798398163" />
+      <entry key="M10" value="21.245188747082693" />
+      <entry key="M15" value="25.39610203239319" />
+      <entry key="M30" value="31.844835943514614" />
+      <entry key="H1" value="36.34107861981693" />
+      <entry key="H2" value="39.007026835108654" />
+      <entry key="H4" value="40.46010613013169" />
+      <entry key="D1" value="41.737094391521104" />
+      <entry key="W1" value="41.96228576817494" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -81,23 +78,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9991870912592203" />
-      <entry key="MS500" value="1.750532283833625" />
-      <entry key="S2" value="4.133583237140455" />
-      <entry key="S5" value="6.390401408066197" />
-      <entry key="S10" value="7.815907927903715" />
-      <entry key="S30" value="9.15675990760417" />
-      <entry key="S60" value="9.572647426468384" />
-      <entry key="M2" value="10.239925963807918" />
-      <entry key="M5" value="14.212148075751498" />
-      <entry key="M10" value="18.996161711744378" />
-      <entry key="M15" value="21.550713193739057" />
-      <entry key="M30" value="24.818548106918776" />
-      <entry key="H1" value="26.78051917973553" />
-      <entry key="H2" value="27.856048732537005" />
-      <entry key="H4" value="28.419204985970456" />
-      <entry key="D1" value="28.901952605595728" />
-      <entry key="W1" value="28.985962351934155" />
+      <entry key="MS100" value="0.9947148656388881" />
+      <entry key="MS500" value="1.6447204709015433" />
+      <entry key="S2" value="3.5409810885449513" />
+      <entry key="S5" value="5.858972668845207" />
+      <entry key="S10" value="8.022143476647688" />
+      <entry key="S30" value="10.807818063014313" />
+      <entry key="S60" value="11.817337206363328" />
+      <entry key="M2" value="12.553149936445962" />
+      <entry key="M5" value="15.50782579159701" />
+      <entry key="M10" value="21.245011033332442" />
+      <entry key="M15" value="25.39595063073152" />
+      <entry key="M30" value="31.84473558505783" />
+      <entry key="H1" value="36.34102006086657" />
+      <entry key="H2" value="39.00699510214342" />
+      <entry key="H4" value="40.460089599106084" />
+      <entry key="D1" value="41.737091539377516" />
+      <entry key="W1" value="41.962285358287694" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -165,7 +162,7 @@
       <updated>1797621009044</updated>
       <workItem from="1797621010060" duration="1055000" />
       <workItem from="1797622081874" duration="5455000" />
-      <workItem from="1797677698432" duration="3663000" />
+      <workItem from="1797677698432" duration="3985000" />
     </task>
     <task id="LOCAL-00001" summary="initial backend creation">
       <option name="closed" value="true" />
@@ -183,7 +180,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797684002092</updated>
     </task>
-    <option name="localTasksCounter" value="3" />
+    <task id="LOCAL-00003" summary="Added spring security dependency and security config">
+      <option name="closed" value="true" />
+      <created>1797684707488</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1797684707488</updated>
+    </task>
+    <option name="localTasksCounter" value="4" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -202,6 +207,7 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="initial backend creation" />
-    <option name="LAST_COMMIT_MESSAGE" value="initial backend creation" />
+    <MESSAGE value="Added spring security dependency and security config" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added spring security dependency and security config" />
   </component>
 </project>
