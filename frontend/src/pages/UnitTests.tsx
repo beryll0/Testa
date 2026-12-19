@@ -7,7 +7,7 @@ type UnitTest = { id: number; title: string; description: string; junitId: strin
 
 /** Lists and registers project unit-test metadata from the backend catalog. */
 export default function UnitTests() {
-  const { pid, uid, can, toast } = useApp();
+  const { pid, uid, can, toast, refreshModel } = useApp();
   const [rows, setRows] = useState<UnitTest[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -29,7 +29,7 @@ export default function UnitTests() {
     try {
       await api(`/projects/${pid}/unit-tests`, uid, 'POST', { title: draft.title.trim(), description: draft.description.trim(), junit_id: draft.junitId.trim() });
       toast('Unit test registered');
-      setDraft({ title: '', description: '', junitId: '' }); setCreating(false); refresh();
+      setDraft({ title: '', description: '', junitId: '' }); setCreating(false); await Promise.all([refresh(), refreshModel()]);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not register the unit test.'); }
   };
 

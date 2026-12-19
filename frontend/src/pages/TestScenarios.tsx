@@ -8,7 +8,7 @@ type Scenario = { id: number; title: string; description: string; requirementId:
 
 /** Creates and lists requirement-bound groups of independent unit tests using backend data. */
 export default function TestScenarios() {
-  const { model, pid, uid, can, toast } = useApp(); const [searchParams] = useSearchParams();
+  const { model, pid, uid, can, toast, refreshModel } = useApp(); const [searchParams] = useSearchParams();
   const [scenarios, setScenarios] = useState<Scenario[] | null>(null); const [tests, setTests] = useState<UnitTest[]>([]);
   const [creating, setCreating] = useState(false); const [error, setError] = useState(''); const [loadError, setLoadError] = useState('');
   const [draft, setDraft] = useState({ title: '', description: '', requirementId: searchParams.get('requirement') ?? '', unitTestIds: [] as number[] });
@@ -33,7 +33,7 @@ export default function TestScenarios() {
       await api(`/projects/${pid}/test-scenarios`, uid, 'POST', {
         title: draft.title.trim(), description: draft.description.trim(), requirement_id: Number(draft.requirementId), unit_test_ids: draft.unitTestIds,
       });
-      toast('Test scenario created'); setDraft({ title: '', description: '', requirementId: '', unitTestIds: [] }); setCreating(false); await refresh();
+      toast('Test scenario created'); setDraft({ title: '', description: '', requirementId: '', unitTestIds: [] }); setCreating(false); await Promise.all([refresh(), refreshModel()]);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not create the scenario.'); }
   };
 

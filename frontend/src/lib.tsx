@@ -49,20 +49,28 @@ const grp = (a: any[], k: string) => {
   return m;
 };
 export function derive(m: any) {
-  const steps = grp(m.steps, 'test_case_id'), tcs = grp(m.tcs.filter((t: any) => t.requirement_id), 'requirement_id');
-  const reqs = grp(m.reqs, 'epic_id'), eps = grp(m.epics.filter((e: any) => e.sprint_id), 'sprint_id');
+  const steps = grp(m.steps ?? [], 'test_case_id'), tcs = grp((m.tcs ?? []).filter((t: any) => t.requirement_id), 'requirement_id');
+  const scenarios = grp(m.testScenarios ?? [], 'requirementId');
+  const reqs = grp(m.reqs ?? [], 'epic_id'), eps = grp((m.epics ?? []).filter((e: any) => e.sprint_id), 'sprint_id');
   const g = (mp: Map<number, any[]>, id: number) => mp.get(id) || [];
+  const countTests = (tests: any[]) => {
+    const counts = { passed: 0, failed: 0, waiting: 0 };
+    tests.forEach(test => { const status = test.status || 'waiting'; if (status in counts) counts[status as keyof typeof counts]++; });
+    return counts;
+  };
   const D: any = {
     stepsOf: (t: any) => g(steps, t.id),
     tcsOf: (r: any) => g(tcs, r.id), reqsOf: (e: any) => g(reqs, e.id), epicsOf: (s: any) => g(eps, s.id),
+    scenariosOf: (r: any) => g(scenarios, r.id),
+    unitTestsOf: (r: any) => g(scenarios, r.id).flatMap((scenario: any) => scenario.unitTests ?? []),
     tcSt: (t: any) => { const s = g(steps, t.id); return s.some(x => x.status === 'failed') ? 'failed' : s.length && s.every(x => x.status === 'passed') ? 'passed' : 'waiting'; },
-    reqSt: (r: any) => { const t = g(tcs, r.id).map(D.tcSt); return t.includes('failed') ? 'failed' : t.length && t.every((x: string) => x === 'passed') ? 'verified' : 'waiting'; },
-    stat: (list: any[]) => { const c: any = { passed: 0, failed: 0, waiting: 0 }; list.forEach(t => c[D.tcSt(t)]++); return c; },
+    reqSt: (r: any) => { const tests = D.unitTestsOf(r); return tests.some((t: any) => t.status === 'failed') ? 'failed' : tests.length && tests.every((t: any) => t.status === 'passed') ? 'verified' : 'waiting'; },
+    stat: (list: any[]) => countTests(list),
   };
-  D.statReqs = (rs: any[]) => D.stat(rs.flatMap(r => g(tcs, r.id)));
+  D.statReqs = (rs: any[]) => countTests(rs.flatMap(r => D.unitTestsOf(r)));
   D.statEpic = (e: any) => D.statReqs(D.reqsOf(e));
   D.statSprint = (s: any) => D.statReqs(D.epicsOf(s).flatMap(D.reqsOf));
-  D.statAll = () => D.statReqs(m.reqs);
+  D.statAll = () => countTests(m.unitTests ?? []);
   return D;
 }
 
@@ -112,7 +120,7 @@ export function Provider({ children }: { children: ReactNode }) {
     try { const r = await fn(); await Promise.all([load(), loadProjects(), loadUsers()]); toast(msg); return r; } catch (e: any) { toast(e.message, true); }
   };
   const logout = async () => { try { await api('/auth/logout', uid, 'POST'); } catch { /* The local session may already have expired. */ } setUid(null); setModel(null); setProjects([]); setPid(null); };
-  const value = { uid, setUid, logout, users, projects, projectsLoaded, authReady, isAdmin, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
+  const value = { uid, setUid, logout, users, projects, projectsLoaded, authReady, isAdmin, pid, setPid, project, role, model, d, act, refreshModel: load, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
   return (
     <Ctx.Provider value={value}>
       {children}

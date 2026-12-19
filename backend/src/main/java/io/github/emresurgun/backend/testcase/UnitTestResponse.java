@@ -4,7 +4,7 @@ package io.github.emresurgun.backend.testcase;
 public record UnitTestResponse(Long id, String title, String description, String junitId,
                                Long scenarioId, String scenarioTitle, Long requirementId,
                                String requirementCode, String requirementTitle) {
-    static UnitTestResponse from(UnitTest test) {
+    public static UnitTestResponse from(UnitTest test) {
         TestScenario scenario = test.getScenario();
         return new UnitTestResponse(test.getId(), test.getTitle(), test.getDescription(), test.getJunitId(),
                 scenario == null ? null : scenario.getId(), scenario == null ? null : scenario.getTitle(),

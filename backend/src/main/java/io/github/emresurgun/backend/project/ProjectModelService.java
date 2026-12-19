@@ -10,6 +10,10 @@ import io.github.emresurgun.backend.requirement.RequirementRepository;
 import io.github.emresurgun.backend.requirement.RequirementResponse;
 import io.github.emresurgun.backend.sprint.SprintRepository;
 import io.github.emresurgun.backend.sprint.SprintResponse;
+import io.github.emresurgun.backend.testcase.TestScenarioRepository;
+import io.github.emresurgun.backend.testcase.TestScenarioResponse;
+import io.github.emresurgun.backend.testcase.UnitTestRepository;
+import io.github.emresurgun.backend.testcase.UnitTestResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +34,8 @@ public class ProjectModelService {
     private final ProjectMembershipRepository membershipRepository;
     private final RequirementRepository requirementRepository;
     private final ProjectAccessService projectAccessService;
+    private final TestScenarioRepository testScenarioRepository;
+    private final UnitTestRepository unitTestRepository;
 
     public ProjectModelService(
             ProjectRepository projectRepository,
@@ -37,7 +43,9 @@ public class ProjectModelService {
             EpicRepository epicRepository,
             ProjectMembershipRepository membershipRepository,
             RequirementRepository requirementRepository,
-            ProjectAccessService projectAccessService
+            ProjectAccessService projectAccessService,
+            TestScenarioRepository testScenarioRepository,
+            UnitTestRepository unitTestRepository
     ) {
         this.projectRepository = projectRepository;
         this.sprintRepository = sprintRepository;
@@ -45,6 +53,8 @@ public class ProjectModelService {
         this.membershipRepository = membershipRepository;
         this.requirementRepository = requirementRepository;
         this.projectAccessService = projectAccessService;
+        this.testScenarioRepository = testScenarioRepository;
+        this.unitTestRepository = unitTestRepository;
     }
 
     @Transactional(readOnly = true)
@@ -79,8 +89,19 @@ public class ProjectModelService {
                         requirement.getCriteria()
                 ))
                 .toList();
+        List<TestScenarioResponse> testScenarios = testScenarioRepository.findAllByProject_IdOrderByIdAsc(projectId).stream()
+                .map(scenario -> TestScenarioResponse.from(
+                        scenario,
+                        unitTestRepository.findAllByScenario_IdOrderByIdAsc(scenario.getId())
+                ))
+                .toList();
+        List<UnitTestResponse> unitTests = unitTestRepository.findAllByProject_IdOrderByIdAsc(projectId).stream()
+                .map(UnitTestResponse::from)
+                .toList();
 
-        return new ProjectModelResponse(sprints, epics, requirements, List.of(), List.of(), List.of(), List.of(), members);
+        return new ProjectModelResponse(
+                sprints, epics, requirements, List.of(), List.of(), List.of(), List.of(), members, testScenarios, unitTests
+        );
     }
 
     private EpicResponse toEpicResponse(Epic epic) {
