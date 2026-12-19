@@ -1,8 +1,12 @@
 import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useParams, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut, Users as UsersIcon } from 'lucide-react';
 import { FormEvent, useMemo, useState, ReactNode } from 'react';
 import AiInsights from './components/AiInsights';
-import { Provider, useApp, api, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
+import TestCaseForm, { emptyDraft } from './components/TestCaseForm';
+import TestCases, { requirementOptions } from './pages/TestCases';
+import Users from './pages/Users';
+import { Provider, useApp, api, resetDemoData, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
+import { DEMO_PASSWORD } from './mock';
 
 const by = (a: any[], id: any) => a.find(x => x.id == id);
 const NF = () => <Page crumbs={[['Overview', '/']]} title="Not found"><Empty>This item no longer exists. <Link className="text-brand" to="/">Back to overview</Link></Empty></Page>;
@@ -10,7 +14,7 @@ const dates = (s: any) => `${s.start_date} → ${s.end_date}`;
 const lines = (t: string) => (t || '').split('\n').filter(Boolean);
 
 function Login() {
-  const { setUid, fatal } = useApp();
+  const { users, setUid, fatal } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -89,7 +93,27 @@ function Login() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-xs text-mute">Sign in with an account registered in the Testa backend.</p>
+          <div className="my-7 flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" /><span className="text-xs font-medium uppercase tracking-wider text-slate-400">Demo access</span><span className="h-px flex-1 bg-line" />
+          </div>
+          <div className="rounded-xl border border-line bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-slate-700">Try a mock account</p>
+              <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-600">{DEMO_PASSWORD}</span>
+            </div>
+            <div className="space-y-1">
+              {users.filter((user: any) => user.active !== false).map((user: any) => (
+                <button key={user.id} type="button" onClick={() => { setEmail(user.email); setPassword(DEMO_PASSWORD); setError(''); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-mint text-xs font-semibold text-brand">{user.name.split(' ').map((part: string) => part[0]).join('')}</span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-700">{user.name}</span><span className="block truncate text-xs text-mute">{user.email}</span></span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-6 flex items-center justify-between text-xs text-mute">
+            <span>Mock sign-in for local demo only.</span>
+            <button onClick={resetDemoData} className="hover:text-brand">Reset demo data</button>
+          </div>
         </div>
       </section>
     </main>
@@ -97,15 +121,15 @@ function Login() {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const { projects, pid, setPid, project, role, logout, users, uid, act } = useApp();
+  const { projects, pid, setPid, project, role, setUid, users, uid, act, isAdmin } = useApp();
   const [projectMenu, setProjectMenu] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
   const me = by(users, uid);
-  const link = ({ isActive }: any) => `px-3 py-1.5 rounded-lg text-sm ${isActive ? 'bg-mint text-brand font-medium' : 'text-mute hover:text-ink'}`;
+  const link = ({ isActive }: any) => `whitespace-nowrap px-2 py-1.5 rounded-lg text-sm ${isActive ? 'bg-mint text-brand font-medium' : 'text-mute hover:text-ink'}`;
   return (
     <>
       <header className="bg-white border-b border-line sticky top-0 z-40">
-        <div className="max-w-[1400px] mx-auto px-6 h-14 flex items-center gap-6">
+        <div className="max-w-[1400px] mx-auto px-6 h-14 flex items-center gap-4">
           <Link to="/" aria-label="testa home"><Logo /></Link>
           <div className="relative">
             <button aria-haspopup="menu" aria-expanded={projectMenu} onClick={() => setProjectMenu(v => !v)} className="flex items-center gap-2 text-sm border border-line rounded-lg px-2 py-1.5 bg-white hover:border-brand">
@@ -125,13 +149,13 @@ function Shell({ children }: { children: ReactNode }) {
               </div>}
             </div>}
           </div>
-          {/* TODO(frontend): Add an Epic navigation item and review the menu order with the project team. */}
-          <nav className="flex gap-1 mx-auto">
+          <nav className="flex min-w-0 flex-1 justify-center gap-0.5">
             <NavLink to="/" end className={link}>Overview</NavLink><NavLink to="/tree" className={link}>Traceability Tree</NavLink>
-            <NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
+            <NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/test-cases" className={link}>Test Cases</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
           </nav>
-          <span className="text-sm text-mute">Role: {role}</span>
-          <button onClick={logout} title="Sign out" aria-label="Sign out" className="w-8 h-8 rounded-full bg-brand text-white text-xs font-semibold grid place-items-center">{me?.name.split(' ').map((x: string) => x[0]).join('') ?? '↪'}</button>
+          {isAdmin && <NavLink to="/users" aria-label="Users" title="Manage users" className={({ isActive }: any) => `grid h-8 w-8 shrink-0 place-items-center rounded-full ${isActive ? 'bg-mint text-brand' : 'text-mute hover:bg-slate-100 hover:text-ink'}`}><UsersIcon size={16} /></NavLink>}
+          <span className="whitespace-nowrap text-sm text-mute">Role: {role}</span>
+          <button onClick={() => setUid(null)} title="Sign out" aria-label="Sign out" className="w-8 h-8 rounded-full bg-brand text-white text-xs font-semibold grid place-items-center">{me?.name.split(' ').map((x: string) => x[0]).join('')}</button>
         </div>
       </header>
       {children}
@@ -268,11 +292,11 @@ function ProjectD() {
   const nav = useNavigate();
   const { model: m, d, project, can, act, uid, pid, users } = useApp(); const all = d.statAll();
   const memberIds = new Set(m.members.map((member: any) => member.id));
-  const availableUsers = users.filter((user: any) => !memberIds.has(user.id));
+  const availableUsers = users.filter((user: any) => user.active !== false && !memberIds.has(user.id));
   const managerCount = m.members.filter((member: any) => member.role === 'Project Manager').length;
   return <Page crumbs={[['Overview', '/'], [project.name]]} title={project.name} badge={<Badge s={project.status} />}
     actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
-      if (confirm(`Delete ${project.name}? This will also delete its sprints, epics and requirements.`) && await act(() => api(`/projects/${pid}`, uid, 'DELETE'), 'Project deleted')) nav('/');
+      if (confirm(`Delete ${project.name}? This will delete its sprints, epics, requirements, test cases and runs.`) && await act(() => api(`/projects/${pid}`, uid, 'DELETE'), 'Project deleted')) nav('/');
     }}><Trash2 size={14} />Delete project</button>}>
     <Section title="Project overview"><p className="text-sm mb-4">{project.description}</p>
       <div className="grid grid-cols-4 gap-4"><Meta k="Your role" v={project.role} /><Meta k="Sprints" v={m.sprints.length} /><Meta k="Epics" v={m.epics.length} /><Meta k="Requirements" v={m.reqs.length} /></div>
@@ -280,7 +304,7 @@ function ProjectD() {
     <Section title={`Members (${m.members.length})`}>
       <div className="divide-y divide-line">
         {m.members.map((member: any) => <div key={member.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-          <div>{member.name} <span className="text-mute">— {member.role}</span></div>
+          <div>{member.name} <span className="text-mute">— {member.role}</span>{member.active === false && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-mute">Deactivated</span>}</div>
           {can('manage') && <button type="button" disabled={member.id === uid || (member.role === 'Project Manager' && managerCount === 1)}
             aria-label={`Remove ${member.name}`} title={member.id === uid ? 'You cannot remove yourself' : member.role === 'Project Manager' && managerCount === 1 ? 'A project must have at least one Project Manager' : 'Remove member'}
             onClick={() => {
@@ -312,7 +336,7 @@ function SprintD() {
   const eps = d.epicsOf(s);
   return <Page crumbs={[['Overview', '/'], ['Sprints', '/sprints'], [s.name]]} title={s.name} badge={<Badge s={s.status} />}
     actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
-      if (confirm(`Delete ${s.name}? Its epics must be moved to another sprint or deleted first.`) && await act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted')) nav('/sprints');
+      if (confirm(`Delete ${s.name}? Its epics will be kept and moved to Unassigned.`) && await act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted')) nav('/sprints');
     }}><Trash2 size={14} />Delete sprint</button>}>
     <Section title="Sprint information"><div className="grid grid-cols-4 gap-4 mb-4"><Meta k="Dates" v={dates(s)} /><Meta k="Epics" v={eps.length} /><Meta k="Requirements" v={eps.flatMap(d.reqsOf).length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
       <p className="text-sm mb-1"><b>Goal:</b> {s.goal || '—'}</p><Bar c={c} /><Counts c={c} /></Section>
@@ -335,18 +359,39 @@ function Sprints() {
   return <Page crumbs={[['Overview', '/'], ['Sprints']]} title="Sprints">
     {!m.sprints.length ? <Empty>No sprints yet.</Empty> : <div className="grid md:grid-cols-2 gap-4 mb-8">{m.sprints.map((s: any) => { const c = d.statSprint(s); return (
       <div key={s.id} className="card p-4 hover:border-brand"><div className="flex justify-between font-medium"><Link to={`/s/${s.id}`} className="hover:text-brand">{s.name}</Link><div className="flex items-center gap-2"><Badge s={s.status} />{can('manage') && <button aria-label={`Delete ${s.name}`} className="text-[#EF4444] hover:bg-red-50 rounded p-1" onClick={() => {
-        if (confirm(`Delete ${s.name}? Its epics must be moved to another sprint or deleted first.`)) act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted');
+        if (confirm(`Delete ${s.name}? Its epics will be kept and moved to Unassigned.`)) act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted');
       }}><Trash2 size={14} /></button>}</div></div>
         <Link to={`/s/${s.id}`} className="block"><div className="text-xs text-mute mb-2 mt-1">{dates(s)} · {d.epicsOf(s).length} epics</div><p className="text-sm mb-3">{s.goal}</p><Bar c={c} /><Counts c={c} /></Link></div>); })}</div>}
     {can('manage') && <Section title="New sprint"><Form label="Create sprint" submit={(v: any) => act(() => api(`/projects/${pid}/sprints`, uid, 'POST', v), 'Sprint created')} fields={sprintFields()} /></Section>}
   </Page>;
 }
 
+function Epics() {
+  const { model: m, d, can, act, uid, pid } = useApp();
+  const [sprint, setSprint] = useState(''); const [q, setQ] = useState('');
+  const rows = m.epics.filter((e: any) => (!sprint || (sprint === 'none' ? !e.sprint_id : e.sprint_id == sprint)) && `${e.code} ${e.title}`.toLowerCase().includes(q.toLowerCase()));
+  return <Page crumbs={[['Overview', '/'], ['Epics']]} title="Epics">
+    <div className="flex flex-wrap gap-2 mb-4">
+      <input aria-label="Search" placeholder="Search by ID or title" className="input w-64" value={q} onChange={e => setQ(e.target.value)} />
+      <select aria-label="Sprint" className="input w-auto" value={sprint} onChange={e => setSprint(e.target.value)}>
+        <option value="">All sprints</option><option value="none">Unassigned</option>{m.sprints.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+    {!rows.length ? <Empty>No epics match. {can('manage') ? 'Create one below.' : ''}</Empty> : <div className="grid md:grid-cols-2 gap-4 mb-8">{rows.map((e: any) => { const c = d.statEpic(e); const sp = by(m.sprints, e.sprint_id); return (
+      <Link key={e.id} to={`/e/${e.id}`} className="card p-4 hover:border-brand block">
+        <div className="flex justify-between gap-2 font-medium"><span>{e.code}: {e.title}</span>{sp && <Badge s={sp.status} />}</div>
+        <div className="text-xs text-mute mb-2">{sp ? sp.name : 'Unassigned'} · {d.reqsOf(e).length} requirements</div>
+        <p className="text-sm mb-3 line-clamp-2">{e.description}</p><Bar c={c} /><Counts c={c} /></Link>); })}</div>}
+    {can('manage') && <Section title="New epic"><Form label="Create epic" submit={(v: any) => act(() => api(`/projects/${pid}/epics`, uid, 'POST', v), 'Epic created')} fields={[
+      { name: 'title', label: 'Title', required: true },
+      { name: 'sprint_id', label: 'Sprint', type: 'select', defaultValue: '', options: [['', 'Unassigned'], ...m.sprints.map((x: any) => [x.id, x.name])] },
+      { name: 'description', label: 'Description', type: 'textarea' }]} /></Section>}
+  </Page>;
+}
+
 function EpicD() {
   const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid } = useApp();
   const e = by(m.epics, id); if (!e) return <NF />; const s = by(m.sprints, e.sprint_id); const c = d.statEpic(e);
-  return <Page crumbs={[['Overview', '/'], ['Traceability Tree', '/tree'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code]]} title={`${e.code}: ${e.title}`}
-    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${e.code}? Its ${d.reqsOf(e).length} requirements will also be deleted.`) && await act(() => api(`/epics/${e.id}`, uid, 'DELETE'), 'Epic deleted')) nav('/tree'); }}><Trash2 size={14} />Delete epic</button>}>
+  return <Page crumbs={[['Overview', '/'], ...(s ? [['Sprints', '/sprints'], [s.name, `/s/${s.id}`]] : [['Epics', '/epics']]), [e.code]]} title={`${e.code}: ${e.title}`}
+    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${e.code}? Its ${d.reqsOf(e).length} requirements will be deleted and their test cases unlinked.`) && await act(() => api(`/epics/${e.id}`, uid, 'DELETE'), 'Epic deleted')) nav('/epics'); }}><Trash2 size={14} />Delete epic</button>}>
     <Section title="Epic"><p className="text-sm mb-4">{e.description || 'No description.'}</p>
       <div className="grid grid-cols-3 gap-4 mb-4"><Meta k="Sprint" v={s ? <Link className="text-brand" to={`/s/${s.id}`}>{s.name}</Link> : 'Unassigned'} /><Meta k="Requirements" v={d.reqsOf(e).length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
       <Bar c={c} /><Counts c={c} /></Section>
@@ -354,27 +399,28 @@ function EpicD() {
       {!d.reqsOf(e).length && <p className="text-sm text-mute">No requirements yet.</p>}</Section>
     {can('manage') && <Section title="Edit epic"><Form key={e.title + e.description + e.sprint_id} label="Save epic" submit={(v: any) => act(() => api(`/epics/${e.id}`, uid, 'PUT', v), 'Epic saved')} fields={[
       { name: 'title', label: 'Title', required: true, defaultValue: e.title },
-      { name: 'sprint_id', label: 'Sprint', type: 'select', required: true, defaultValue: e.sprint_id, options: m.sprints.map((x: any) => [x.id, x.name]) },
+      { name: 'sprint_id', label: 'Sprint', type: 'select', defaultValue: e.sprint_id ?? '', options: [['', 'Unassigned'], ...m.sprints.map((x: any) => [x.id, x.name])] },
       { name: 'description', label: 'Description', type: 'textarea', defaultValue: e.description }]} /></Section>}
   </Page>;
 }
 
 function ReqD() {
-  const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid } = useApp();
+  const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid, pid } = useApp();
   const r = by(m.reqs, id); if (!r) return <NF />;
-  const e = by(m.epics, r.epic_id); const s = by(m.sprints, e.sprint_id); const tcs = d.tcsOf(r);
+  const e = by(m.epics, r.epic_id); const s = by(m.sprints, e.sprint_id); const tcs = d.tcsOf(r); const free = m.tcs.filter((t: any) => !t.requirement_id);
   return <Page crumbs={[['Overview', '/'], ['Requirements', '/requirements'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code, `/e/${e.id}`], [r.code]]} title={`${r.code}: ${r.title}`} badge={<Badge s={d.reqSt(r)} />}
-    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${r.code}?`) && await act(() => api(`/requirements/${r.id}`, uid, 'DELETE'), 'Requirement deleted')) nav('/requirements'); }}><Trash2 size={14} />Delete requirement</button>}>
+    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${r.code}? Its test cases will be unlinked.`) && await act(() => api(`/requirements/${r.id}`, uid, 'DELETE'), 'Requirement deleted')) nav('/requirements'); }}><Trash2 size={14} />Delete requirement</button>}>
     <Section title="Details"><p className="text-sm mb-4">{r.description || 'No description.'}</p>
       <div className="grid grid-cols-4 gap-4"><Meta k="Priority" v={r.priority} /><Meta k="Epic" v={<Link className="text-brand" to={`/e/${e.id}`}>{e.code}: {e.title}</Link>} /><Meta k="Sprint" v={s?.name ?? '—'} /><Meta k="Status" v={<Badge s={d.reqSt(r)} />} /></div></Section>
     <Section title="Acceptance criteria">{lines(r.criteria).length ? <ul className="list-disc pl-5 text-sm space-y-1">{lines(r.criteria).map((l, i) => <li key={i}>{l}</li>)}</ul> : <p className="text-sm text-mute">None recorded.</p>}</Section>
-    {/* TODO(test-management): Add test case and execution APIs, then replace these placeholders with real UI flows. */}
     <Section title={`Linked test cases (${tcs.length})`}>
       {!tcs.length && <p className="text-sm text-mute">No test cases linked, so this requirement is waiting for tests.</p>}
       {tcs.map((t: any) => <div key={t.id} className="flex items-center justify-between gap-3 py-1.5 text-sm"><Link to={`/t/${t.id}`} className="hover:text-brand">{t.code}: {t.title}</Link>
-        <span className="flex items-center gap-2"><Badge s={d.tcSt(t)} /><Link to={`/t/${t.id}`} className="btn btn-primary"><Play size={14} />Run test case</Link></span></div>)}
-      <p className="mt-2 text-xs text-mute">Test case management and execution will be connected after their backend APIs are implemented.</p></Section>
-    {can('author') && <Section title="Test case management"><p className="text-sm text-mute">Test case creation is not available yet because its backend API has not been implemented.</p></Section>}
+        <span className="flex items-center gap-2"><Badge s={d.tcSt(t)} /><Link to={`/t/${t.id}`} className="btn btn-primary"><Play size={14} />Run test case</Link>{can('manage') && <button className="btn" onClick={() => act(() => api(`/test-cases/${t.id}/link`, uid, 'PUT', { requirement_id: null }), 'Test case unlinked')}>Unlink</button>}</span></div>)}
+      {can('manage') && free.length > 0 && <div className="mt-3"><Form label="Link test case" submit={(v: any) => act(() => api(`/test-cases/${v.tc}/link`, uid, 'PUT', { requirement_id: r.id }), 'Test case linked')}
+        fields={[{ name: 'tc', label: 'Unlinked test cases', type: 'select', options: free.map((t: any) => [t.id, `${t.code} ${t.title}`]) }]} /></div>}</Section>
+    {can('author') && <Section title="New test case"><TestCaseForm initial={emptyDraft(String(r.id))} submitLabel="Create test case" resetOnSuccess
+      onSubmit={(v: any) => act(() => api(`/projects/${pid}/test-cases`, uid, 'POST', { ...v, requirement_id: r.id }), 'Test case created')} /></Section>}
     {can('manage') && <Section title="Edit requirement"><Form key={r.title + r.criteria + r.description} label="Save changes" submit={(v: any) => act(() => api(`/requirements/${r.id}`, uid, 'PUT', v), 'Requirement saved')} fields={[
       { name: 'title', label: 'Title', defaultValue: r.title, required: true }, { name: 'priority', label: 'Priority', type: 'select', defaultValue: r.priority, options: ['High', 'Medium', 'Low'].map(x => [x, x]) },
       { name: 'description', label: 'Description', type: 'textarea', defaultValue: r.description }, { name: 'criteria', label: 'Acceptance criteria', type: 'textarea', defaultValue: r.criteria }]} /></Section>}
@@ -392,25 +438,21 @@ function TcD() {
     const results = Object.entries(dr).filter(([, v]: any) => v.status).map(([sid, v]: any) => ({ step_id: Number(sid), status: v.status, actual: v.actual }));
     if (await act(() => api(`/test-cases/${t.id}/execute`, uid, 'POST', { results, notes }), 'Test run completed')) { setRunning(false); setDr({}); setNotes(''); }
   };
-  return <Page crumbs={[['Overview', '/'], ...(r ? [['Requirements', '/requirements'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code, `/e/${e.id}`], [r.code, `/r/${r.id}`]] : [['Requirements', '/requirements']]), [t.code]]}
+  return <Page crumbs={[['Overview', '/'], ...(r ? [...(s ? [['Sprints', '/sprints'], [s.name, `/s/${s.id}`]] : [['Epics', '/epics']]), [e.code, `/e/${e.id}`], [r.code, `/r/${r.id}`]] : [['Test Cases', '/test-cases']]), [t.code]]}
     title={`${t.code}: ${t.title}`} badge={<Badge s={d.tcSt(t)} />}
     actions={<>
       {can('execute') && !running && <button className="btn btn-primary" onClick={() => setRunning(true)}><Play size={14} />Run test case</button>}
       {can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
-        if (confirm(`Delete ${t.code}? Its steps and test runs will be deleted.`) && await act(() => api(`/test-cases/${t.id}`, uid, 'DELETE'), 'Test case deleted')) nav(r ? `/r/${r.id}` : '/requirements');
+        if (confirm(`Delete ${t.code}? Its steps and test runs will be deleted.`) && await act(() => api(`/test-cases/${t.id}`, uid, 'DELETE'), 'Test case deleted')) nav(r ? `/r/${r.id}` : '/test-cases');
       }}><Trash2 size={14} />Delete test case</button>}
     </>}>
     <Section title="Details"><p className="text-sm mb-4">{t.description}</p><div className="grid grid-cols-3 gap-4">
       <Meta k="Linked requirement" v={r ? <Link className="text-brand" to={`/r/${r.id}`}>{r.code}: {r.title}</Link> : 'Not linked'} /><Meta k="Preconditions" v={t.preconditions || '—'} /><Meta k="Expected result" v={t.expected || '—'} /></div></Section>
-    {can('author') && <Section title="Edit test case"><Form key={`${t.title}${t.description}${t.preconditions}${t.expected}${steps.map((step: any) => `${step.action}|${step.expected}`).join('\n')}`} label="Save test case" submit={(v: any) => act(() => api(`/test-cases/${t.id}`, uid, 'PUT', {
-      ...v, steps: lines(v.steps).map(line => { const [action, ...expected] = line.split('|'); return { action: action.trim(), expected: expected.join('|').trim() }; })
-    }), 'Test case updated')} fields={[
-      { name: 'title', label: 'Title', required: true, defaultValue: t.title },
-      { name: 'description', label: 'Description', type: 'textarea', defaultValue: t.description },
-      { name: 'preconditions', label: 'Preconditions', type: 'textarea', defaultValue: t.preconditions },
-      { name: 'expected', label: 'Expected result', type: 'textarea', defaultValue: t.expected },
-      { name: 'steps', label: 'Steps — one per line: action | expected result', type: 'textarea', required: true, defaultValue: steps.map((step: any) => `${step.action} | ${step.expected || ''}`).join('\n') }
-    ]} /></Section>}
+    {can('manage') && <Section title="Linked requirement"><Form key={String(t.requirement_id)} label="Save link" submit={(v: any) => act(() => api(`/test-cases/${t.id}/link`, uid, 'PUT', { requirement_id: v.requirement_id ? Number(v.requirement_id) : null }), v.requirement_id ? 'Test case linked' : 'Test case unlinked')}
+      fields={[{ name: 'requirement_id', label: 'Requirement', type: 'select', defaultValue: t.requirement_id ?? '', options: [['', 'Not linked'], ...requirementOptions(m)] }]} /></Section>}
+    {can('author') && <Section title="Edit test case"><TestCaseForm key={`${t.title}${t.description}${t.preconditions}${t.expected}${steps.map((x: any) => `${x.action}|${x.expected}`).join('\n')}`}
+      initial={{ title: t.title, description: t.description, preconditions: t.preconditions, expected: t.expected, requirement_id: String(t.requirement_id ?? ''), steps: steps.map((x: any) => ({ action: x.action, expected: x.expected || '' })) }}
+      submitLabel="Save test case" onSubmit={(v: any) => act(() => api(`/test-cases/${t.id}`, uid, 'PUT', v), 'Test case updated')} /></Section>}
     <Section title={running ? 'Execute steps' : 'Steps'}>
       {steps.map((s: any) => running ? <div key={s.id} className="border border-line rounded-lg p-3 mb-2 text-sm">
         <div className="font-medium">Step {s.num}: {s.action}</div><div className="text-mute mb-2">Expected: {s.expected}</div>
@@ -463,16 +505,27 @@ function RunD() {
   </Page>;
 }
 
+function NoProjects({ name, onSignOut }: { name?: string; onSignOut: () => void }) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-slate-50 px-6">
+      <div className="card max-w-md p-8 text-center">
+        <Logo />
+        <h1 className="mt-6 text-lg font-semibold">{name ? `Welcome, ${name.split(' ')[0]}` : 'Welcome'}</h1>
+        <p className="mt-2 text-sm text-mute">You are not a member of any project yet. Ask a Project Manager to add you, then sign in again.</p>
+        <button className="btn mt-6" onClick={onSignOut}><LogOut size={14} />Sign out</button>
+      </div>
+    </main>
+  );
+}
+
 function Gate() {
-  const { uid, authReady, projectsLoaded, projects, model, project } = useApp();
-  if (!authReady) return <div className="p-10 text-center text-mute">Connecting to Testa backend…</div>;
+  const { uid, model, project, projects, projectsLoaded, users, setUid } = useApp();
   if (!uid) return <Login />;
-  if (!projectsLoaded) return <div className="p-10 text-center text-mute">Loading projects…</div>;
-  if (!projects.length) return <Shell><div className="p-10 text-center text-mute">No projects yet. Use the project menu to create one.</div></Shell>;
+  if (projectsLoaded && !projects.length) return <NoProjects name={users.find((user: any) => user.id === uid)?.name} onSignOut={() => setUid(null)} />;
   if (!project || !model) return <Shell><div className="p-10 text-center text-mute">Loading project…</div></Shell>;
   return <Shell><Routes>
     <Route path="/" element={<Overview />} /><Route path="/tree" element={<Tree />} /><Route path="/requirements" element={<Requirements />} />
-    <Route path="/sprints" element={<Sprints />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} />
+    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<TestCases />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} /><Route path="/users" element={<Users />} />
     <Route path="/s/:id" element={<SprintD />} /><Route path="/e/:id" element={<EpicD />} /><Route path="/r/:id" element={<ReqD />} />
     <Route path="/t/:id" element={<TcD />} /><Route path="/run/:id" element={<RunD />} /><Route path="*" element={<Navigate to="/" />} />
   </Routes></Shell>;

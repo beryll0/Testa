@@ -1,52 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { config } from './config';
+import { request, resetDb } from './mock';
 
 const CAN: Record<string, string[]> = {
   manage: ['Project Manager'], execute: ['Project Manager', 'Developer', 'QA Analyst'], author: ['Project Manager', 'QA Analyst'],
 };
 
-type CsrfPayload = { headerName: string; token: string };
-let csrfPayload: CsrfPayload | null = null;
-const apiRoot = `${config.apiBaseUrl.replace(/\/$/, '')}/api/v1`;
-
-async function getCsrfPayload(): Promise<CsrfPayload> {
-  if (csrfPayload) return csrfPayload;
-  const response = await fetch(`${apiRoot}/auth/csrf`, { credentials: 'include' });
-  if (!response.ok) throw new Error('Could not start a secure session with the backend.');
-  csrfPayload = await response.json() as CsrfPayload;
-  return csrfPayload;
-}
-
-export async function api(path: string, _uid: number | null, method = 'GET', body?: any) {
-  const normalizedMethod = method.toUpperCase();
-  const headers = new Headers();
-  if (body !== undefined) headers.set('Content-Type', 'application/json');
-
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(normalizedMethod)) {
-    const csrf = await getCsrfPayload();
-    headers.set(csrf.headerName, csrf.token);
-  }
-
-  const response = await fetch(`${apiRoot}${path.startsWith('/') ? path : `/${path}`}`, {
-    method: normalizedMethod,
-    headers,
-    credentials: 'include',
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const responseText = await response.text();
-  let payload: any = null;
-  if (responseText) {
-    try { payload = JSON.parse(responseText); }
-    catch { payload = responseText; }
-  }
-
-  if (!response.ok) {
-    if (response.status === 403 && normalizedMethod !== 'GET') csrfPayload = null;
-    throw new Error(payload?.message || payload?.error || `Backend request failed (${response.status})`);
-  }
-  if (path === '/auth/logout') csrfPayload = null;
-  return payload;
+export async function api(path: string, uid: number | null, method = 'GET', body?: any) {
+  await Promise.resolve(); // keep the call asynchronous, like a network request
+  return request(path, uid, method, body);
 }
 
 // ---- Derived statistics: the single place where statuses are computed from steps ----
@@ -74,15 +36,15 @@ export function derive(m: any) {
 }
 
 const Ctx = createContext<any>(null);
+export const resetDemoData = () => { resetDb(); localStorage.removeItem('testa.uid'); location.reload(); };
 export const useApp = () => useContext(Ctx);
 
 export function Provider({ children }: { children: ReactNode }) {
-  const [uid, setUid] = useState<number | null>(null);
+  const [uid, setUid] = useState<number | null>(() => Number(localStorage.getItem('testa.uid')) || null);
   const [pid, setPid] = useState<number | null>(() => Number(localStorage.getItem('testa.pid')) || null);
   const [users, setUsers] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
   const [projectsLoaded, setProjectsLoaded] = useState(false);
-  const [authReady, setAuthReady] = useState(false);
   const [model, setModel] = useState<any>(null);
   const [toasts, setToasts] = useState<any[]>([]);
   const [exp, setExp] = useState<Set<string> | null>(null); // tree expansion survives navigation
@@ -92,28 +54,13 @@ export function Provider({ children }: { children: ReactNode }) {
     const id = Math.random(); setToasts(t => [...t, { id, msg, err }]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
   };
-  useEffect(() => {
-    localStorage.removeItem('testa.uid');
-    api('/auth/me', null)
-      .then((user: any) => setUid(user.id))
-      .catch(() => setUid(null))
-      .finally(() => setAuthReady(true));
-  }, []);
+  const loadUsers = useCallback(() => api('/users', null).then(setUsers).catch(e => setFatal(e.message)), []);
+  useEffect(() => { loadUsers(); }, [loadUsers]);
+  useEffect(() => { uid ? localStorage.setItem('testa.uid', String(uid)) : localStorage.removeItem('testa.uid'); }, [uid]);
   useEffect(() => { if (pid) localStorage.setItem('testa.pid', String(pid)); }, [pid]);
-  useEffect(() => {
-    if (!uid) { setUsers([]); return; }
-    api('/users', uid).then(setUsers).catch(e => {
-      setFatal(e.message);
-      if (e.message.includes('401')) setUid(null);
-    });
-  }, [uid]);
   const loadProjects = useCallback(() => {
     if (!uid) { setProjects([]); setProjectsLoaded(false); return Promise.resolve(); }
-    return api('/me/projects', uid).then(p => {
-      setProjects(p);
-      setProjectsLoaded(true);
-      setPid((cur: number | null) => (p.find((x: any) => x.id === cur) ? cur : p[0]?.id ?? null));
-    }).catch(() => { setProjects([]); setProjectsLoaded(true); setUid(null); });
+    return api('/me/projects', uid).then(p => { setProjects(p); setProjectsLoaded(true); setPid((cur: number | null) => (p.find((x: any) => x.id === cur) ? cur : p[0]?.id ?? null)); }).catch(() => setUid(null));
   }, [uid]);
   useEffect(() => { loadProjects(); }, [loadProjects]);
   const load = useCallback(() => (pid && uid ? api(`/projects/${pid}/model`, uid).then(setModel).catch(e => toast(e.message, true)) : Promise.resolve()), [pid, uid]);
@@ -121,19 +68,13 @@ export function Provider({ children }: { children: ReactNode }) {
 
   const project = projects.find(p => p.id === pid);
   const role = project?.role;
+  // The backend decides; this only hides controls. A Project Manager of any project may manage users.
+  const isAdmin = projects.some(p => p.role === 'Project Manager');
   const d = useMemo(() => (model ? derive(model) : null), [model]);
   const act = async (fn: () => Promise<any>, msg: string) => {
-    try { const r = await fn(); await Promise.all([load(), loadProjects()]); toast(msg); return r; } catch (e: any) { toast(e.message, true); }
+    try { const r = await fn(); await Promise.all([load(), loadProjects(), loadUsers()]); toast(msg); return r; } catch (e: any) { toast(e.message, true); }
   };
-  const logout = async () => {
-    try { await api('/auth/logout', uid, 'POST'); } catch { /* Clear local app state even if the session already expired. */ }
-    setUid(null);
-    setPid(null);
-    setModel(null);
-    setProjects([]);
-    setProjectsLoaded(false);
-  };
-  const value = { uid, setUid, logout, users, projects, projectsLoaded, authReady, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
+  const value = { uid, setUid, users, projects, projectsLoaded, isAdmin, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
   return (
     <Ctx.Provider value={value}>
       {children}
@@ -147,14 +88,14 @@ export function Provider({ children }: { children: ReactNode }) {
 // ---- Presentational helpers ----
 export const Logo = ({ icon }: { icon?: boolean }) => (
   <span className="inline-flex items-center gap-2">
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="#059669" />
-      <g fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M8 9h16M16 9v6M16 15l-5 5M16 15l5 5" /><path d="M9 21.5l2 2 3.5-4" /></g></svg>
+    {/* Same file as the browser tab icon, so the two can never drift apart. */}
+    <img src="/favicon.svg" width={30} height={30} alt="" aria-hidden />
     {!icon && <span className="text-xl font-semibold tracking-tight text-slate-800">testa</span>}
   </span>
 );
 const BADGE: any = {
   verified: ['Verified', '#10B981'], passed: ['Passed', '#10B981'], failed: ['Failed', '#EF4444'], waiting: ['Waiting for Tests', '#F59E0B'],
-  active: ['Active', '#059669'], on_hold: ['On hold', '#F59E0B'], archived: ['Archived', '#64748B'], completed: ['Completed', '#64748B'], planned: ['Planned', '#64748B'],
+  active: ['Active', '#059669'], on_hold: ['On hold', '#F59E0B'], archived: ['Archived', '#64748B'], inactive: ['Deactivated', '#64748B'], completed: ['Completed', '#64748B'], planned: ['Planned', '#64748B'],
 };
 export const PROJECT_STATUS: Record<string, string> = { active: 'Active', on_hold: 'On hold', archived: 'Archived' };
 export const Badge = ({ s }: { s: string }) => {
