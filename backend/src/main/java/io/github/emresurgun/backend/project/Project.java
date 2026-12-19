@@ -49,6 +49,12 @@ public class Project {
         this.status = status;
     }
 
+    public void update(String name, String description, String status) {
+        this.name = name;
+        this.description = description;
+        this.status = status;
+    }
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {

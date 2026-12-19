@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -26,26 +25,26 @@ public class ProjectMembershipService {
     private final ProjectRepository projectRepository;
     private final ProjectMembershipRepository membershipRepository;
     private final UserRepository userRepository;
+    private final ProjectAccessService projectAccessService;
 
     public ProjectMembershipService(
             ProjectRepository projectRepository,
             ProjectMembershipRepository membershipRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            ProjectAccessService projectAccessService
     ) {
         this.projectRepository = projectRepository;
         this.membershipRepository = membershipRepository;
         this.userRepository = userRepository;
+        this.projectAccessService = projectAccessService;
     }
 
     @Transactional(readOnly = true)
     public List<ProjectMemberResponse> getMembers(Long projectId, String actingEmail) {
         Project project = getProject(projectId);
-        User actor = getActiveUser(actingEmail);
-        if (!actor.isAdmin() && !membershipRepository.existsByProject_IdAndUser_Id(project.getId(), actor.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a member of this project");
-        }
+        projectAccessService.requireMemberOrAdmin(project.getId(), actingEmail);
 
-        return membershipRepository.findAllByProject_IdAndUser_EnabledTrue(projectId).stream()
+        return membershipRepository.findAllByProject_IdAndUser_EnabledTrueOrderByIdAsc(projectId).stream()
                 .map(membership -> new ProjectMemberResponse(
                         membership.getUser().getId(),
                         membership.getUser().getName(),
@@ -57,8 +56,7 @@ public class ProjectMembershipService {
     @Transactional
     public void addMember(Long projectId, AddProjectMemberRequest request, String actingEmail) {
         Project project = getProject(projectId);
-        User actor = getActiveUser(actingEmail);
-        requireProjectManagerOrAdmin(project.getId(), actor);
+        projectAccessService.requireManagerOrAdmin(project.getId(), actingEmail);
 
         if (!PROJECT_ROLES.contains(request.role())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a valid project role");
@@ -78,8 +76,7 @@ public class ProjectMembershipService {
     @Transactional
     public void removeMember(Long projectId, Long userId, String actingEmail) {
         Project project = getProject(projectId);
-        User actor = getActiveUser(actingEmail);
-        requireProjectManagerOrAdmin(project.getId(), actor);
+        User actor = projectAccessService.requireManagerOrAdmin(project.getId(), actingEmail);
 
         if (actor.getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot remove your own project membership");
@@ -102,22 +99,4 @@ public class ProjectMembershipService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
     }
 
-    private User getActiveUser(String email) {
-        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-        return userRepository.findByEmail(normalizedEmail)
-                .filter(User::isEnabled)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Active user not found"));
-    }
-
-    private void requireProjectManagerOrAdmin(Long projectId, User actor) {
-        if (actor.isAdmin()) {
-            return;
-        }
-
-        ProjectMembership membership = membershipRepository.findByProject_IdAndUser_Id(projectId, actor.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a member of this project"));
-        if (!PROJECT_MANAGER.equals(membership.getRole())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only a Project Manager or admin can manage project members");
-        }
-    }
 }

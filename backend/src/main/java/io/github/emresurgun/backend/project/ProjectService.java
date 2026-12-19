@@ -1,7 +1,10 @@
 package io.github.emresurgun.backend.project;
 
 import io.github.emresurgun.backend.membership.ProjectMembership;
+import io.github.emresurgun.backend.epic.EpicRepository;
+import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.membership.ProjectMembershipRepository;
+import io.github.emresurgun.backend.sprint.SprintRepository;
 import io.github.emresurgun.backend.user.User;
 import io.github.emresurgun.backend.user.UserRepository;
 import org.springframework.data.domain.Sort;
@@ -15,7 +18,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Creates projects and builds the signed-in user's project list; called by ProjectController.
+ * Creates, updates, and deletes projects and builds the signed-in user's project list; called by ProjectController.
  */
 @Service
 public class ProjectService {
@@ -26,15 +29,24 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final ProjectMembershipRepository membershipRepository;
     private final UserRepository userRepository;
+    private final ProjectAccessService projectAccessService;
+    private final SprintRepository sprintRepository;
+    private final EpicRepository epicRepository;
 
     public ProjectService(
             ProjectRepository projectRepository,
             ProjectMembershipRepository membershipRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            ProjectAccessService projectAccessService,
+            SprintRepository sprintRepository,
+            EpicRepository epicRepository
     ) {
         this.projectRepository = projectRepository;
         this.membershipRepository = membershipRepository;
         this.userRepository = userRepository;
+        this.projectAccessService = projectAccessService;
+        this.sprintRepository = sprintRepository;
+        this.epicRepository = epicRepository;
     }
 
     @Transactional
@@ -54,6 +66,32 @@ public class ProjectService {
         return new ProjectCreatedResponse(project.getId());
     }
 
+    @Transactional
+    public void updateProject(Long projectId, CreateProjectRequest request, String actingEmail) {
+        Project project = getProject(projectId);
+        projectAccessService.requireManagerOrAdmin(projectId, actingEmail);
+        if (request.status() == null || !PROJECT_STATUSES.contains(request.status())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown project status");
+        }
+        project.update(
+                request.name().trim(),
+                request.description() == null ? "" : request.description().trim(),
+                request.status()
+        );
+    }
+
+    @Transactional
+    public void deleteProject(Long projectId, String actingEmail) {
+        Project project = getProject(projectId);
+        projectAccessService.requireManagerOrAdmin(projectId, actingEmail);
+
+        // Remove child rows from the leaves upward to preserve the required project hierarchy.
+        epicRepository.deleteAllBySprint_Project_Id(projectId);
+        membershipRepository.deleteAllByProject_Id(projectId);
+        sprintRepository.deleteAllByProject_Id(projectId);
+        projectRepository.delete(project);
+    }
+
     @Transactional(readOnly = true)
     public List<ProjectSummaryResponse> getMyProjects(String actingEmail) {
         User user = getActiveUser(actingEmail);
@@ -67,6 +105,11 @@ public class ProjectService {
                 .sorted((left, right) -> left.getProject().getId().compareTo(right.getProject().getId()))
                 .map(membership -> toSummary(membership.getProject(), membership.getRole()))
                 .toList();
+    }
+
+    private Project getProject(Long projectId) {
+        return projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
     }
 
     private User getActiveUser(String email) {
