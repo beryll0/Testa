@@ -1,14 +1,52 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { request, resetDb } from './mock';
+import { config } from './config';
 
 const CAN: Record<string, string[]> = {
   manage: ['Project Manager'], execute: ['Project Manager', 'Developer', 'QA Analyst'], author: ['Project Manager', 'QA Analyst'],
 };
 
-export async function api(path: string, uid: number | null, method = 'GET', body?: any) {
-  await Promise.resolve(); // keep the call asynchronous, like a network request
-  return request(path, uid, method, body);
+type CsrfPayload = { headerName: string; token: string };
+let csrfPayload: CsrfPayload | null = null;
+const apiRoot = `${config.apiBaseUrl.replace(/\/$/, '')}/api/v1`;
+
+async function getCsrfPayload(): Promise<CsrfPayload> {
+  if (csrfPayload) return csrfPayload;
+  const response = await fetch(`${apiRoot}/auth/csrf`, { credentials: 'include' });
+  if (!response.ok) throw new Error('Could not start a secure session with the backend.');
+  csrfPayload = await response.json() as CsrfPayload;
+  return csrfPayload;
+}
+
+export async function api(path: string, _uid: number | null, method = 'GET', body?: any) {
+  const normalizedMethod = method.toUpperCase();
+  const headers = new Headers();
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(normalizedMethod)) {
+    const csrf = await getCsrfPayload();
+    headers.set(csrf.headerName, csrf.token);
+  }
+
+  const response = await fetch(`${apiRoot}${path.startsWith('/') ? path : `/${path}`}`, {
+    method: normalizedMethod,
+    headers,
+    credentials: 'include',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const responseText = await response.text();
+  let payload: any = null;
+  if (responseText) {
+    try { payload = JSON.parse(responseText); }
+    catch { payload = responseText; }
+  }
+
+  if (!response.ok) {
+    if (response.status === 403 && normalizedMethod !== 'GET') csrfPayload = null;
+    throw new Error(payload?.message || payload?.error || `Backend request failed (${response.status})`);
+  }
+  if (path === '/auth/logout') csrfPayload = null;
+  return payload;
 }
 
 // ---- Derived statistics: the single place where statuses are computed from steps ----
@@ -36,14 +74,15 @@ export function derive(m: any) {
 }
 
 const Ctx = createContext<any>(null);
-export const resetDemoData = () => { resetDb(); localStorage.removeItem('testa.uid'); location.reload(); };
 export const useApp = () => useContext(Ctx);
 
 export function Provider({ children }: { children: ReactNode }) {
-  const [uid, setUid] = useState<number | null>(() => Number(localStorage.getItem('testa.uid')) || null);
+  const [uid, setUid] = useState<number | null>(null);
   const [pid, setPid] = useState<number | null>(() => Number(localStorage.getItem('testa.pid')) || null);
   const [users, setUsers] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [model, setModel] = useState<any>(null);
   const [toasts, setToasts] = useState<any[]>([]);
   const [exp, setExp] = useState<Set<string> | null>(null); // tree expansion survives navigation
@@ -53,12 +92,28 @@ export function Provider({ children }: { children: ReactNode }) {
     const id = Math.random(); setToasts(t => [...t, { id, msg, err }]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
   };
-  useEffect(() => { api('/users', null).then(setUsers).catch(e => setFatal(e.message)); }, []);
-  useEffect(() => { uid ? localStorage.setItem('testa.uid', String(uid)) : localStorage.removeItem('testa.uid'); }, [uid]);
+  useEffect(() => {
+    localStorage.removeItem('testa.uid');
+    api('/auth/me', null)
+      .then((user: any) => setUid(user.id))
+      .catch(() => setUid(null))
+      .finally(() => setAuthReady(true));
+  }, []);
   useEffect(() => { if (pid) localStorage.setItem('testa.pid', String(pid)); }, [pid]);
+  useEffect(() => {
+    if (!uid) { setUsers([]); return; }
+    api('/users', uid).then(setUsers).catch(e => {
+      setFatal(e.message);
+      if (e.message.includes('401')) setUid(null);
+    });
+  }, [uid]);
   const loadProjects = useCallback(() => {
-    if (!uid) { setProjects([]); return Promise.resolve(); }
-    return api('/me/projects', uid).then(p => { setProjects(p); setPid((cur: number | null) => (p.find((x: any) => x.id === cur) ? cur : p[0]?.id ?? null)); }).catch(() => setUid(null));
+    if (!uid) { setProjects([]); setProjectsLoaded(false); return Promise.resolve(); }
+    return api('/me/projects', uid).then(p => {
+      setProjects(p);
+      setProjectsLoaded(true);
+      setPid((cur: number | null) => (p.find((x: any) => x.id === cur) ? cur : p[0]?.id ?? null));
+    }).catch(() => { setProjects([]); setProjectsLoaded(true); setUid(null); });
   }, [uid]);
   useEffect(() => { loadProjects(); }, [loadProjects]);
   const load = useCallback(() => (pid && uid ? api(`/projects/${pid}/model`, uid).then(setModel).catch(e => toast(e.message, true)) : Promise.resolve()), [pid, uid]);
@@ -70,7 +125,15 @@ export function Provider({ children }: { children: ReactNode }) {
   const act = async (fn: () => Promise<any>, msg: string) => {
     try { const r = await fn(); await Promise.all([load(), loadProjects()]); toast(msg); return r; } catch (e: any) { toast(e.message, true); }
   };
-  const value = { uid, setUid, users, projects, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
+  const logout = async () => {
+    try { await api('/auth/logout', uid, 'POST'); } catch { /* Clear local app state even if the session already expired. */ }
+    setUid(null);
+    setPid(null);
+    setModel(null);
+    setProjects([]);
+    setProjectsLoaded(false);
+  };
+  const value = { uid, setUid, logout, users, projects, projectsLoaded, authReady, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
   return (
     <Ctx.Provider value={value}>
       {children}
