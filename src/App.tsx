@@ -1,9 +1,10 @@
 import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useParams, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut, Users as UsersIcon } from 'lucide-react';
 import { FormEvent, useMemo, useState, ReactNode } from 'react';
 import AiInsights from './components/AiInsights';
 import TestCaseForm, { emptyDraft } from './components/TestCaseForm';
 import TestCases, { requirementOptions } from './pages/TestCases';
+import Users from './pages/Users';
 import { Provider, useApp, api, resetDemoData, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
 import { DEMO_PASSWORD } from './mock';
 
@@ -101,7 +102,7 @@ function Login() {
               <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-600">{DEMO_PASSWORD}</span>
             </div>
             <div className="space-y-1">
-              {users.map((user: any) => (
+              {users.filter((user: any) => user.active !== false).map((user: any) => (
                 <button key={user.id} type="button" onClick={() => { setEmail(user.email); setPassword(DEMO_PASSWORD); setError(''); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-mint text-xs font-semibold text-brand">{user.name.split(' ').map((part: string) => part[0]).join('')}</span>
                   <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-700">{user.name}</span><span className="block truncate text-xs text-mute">{user.email}</span></span>
@@ -120,15 +121,15 @@ function Login() {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const { projects, pid, setPid, project, role, setUid, users, uid, act } = useApp();
+  const { projects, pid, setPid, project, role, setUid, users, uid, act, isAdmin } = useApp();
   const [projectMenu, setProjectMenu] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
   const me = by(users, uid);
-  const link = ({ isActive }: any) => `px-3 py-1.5 rounded-lg text-sm ${isActive ? 'bg-mint text-brand font-medium' : 'text-mute hover:text-ink'}`;
+  const link = ({ isActive }: any) => `whitespace-nowrap px-2 py-1.5 rounded-lg text-sm ${isActive ? 'bg-mint text-brand font-medium' : 'text-mute hover:text-ink'}`;
   return (
     <>
       <header className="bg-white border-b border-line sticky top-0 z-40">
-        <div className="max-w-[1400px] mx-auto px-6 h-14 flex items-center gap-6">
+        <div className="max-w-[1400px] mx-auto px-6 h-14 flex items-center gap-4">
           <Link to="/" aria-label="testa home"><Logo /></Link>
           <div className="relative">
             <button aria-haspopup="menu" aria-expanded={projectMenu} onClick={() => setProjectMenu(v => !v)} className="flex items-center gap-2 text-sm border border-line rounded-lg px-2 py-1.5 bg-white hover:border-brand">
@@ -148,11 +149,12 @@ function Shell({ children }: { children: ReactNode }) {
               </div>}
             </div>}
           </div>
-          <nav className="flex gap-1 mx-auto">
+          <nav className="flex min-w-0 flex-1 justify-center gap-0.5">
             <NavLink to="/" end className={link}>Overview</NavLink><NavLink to="/tree" className={link}>Traceability Tree</NavLink>
             <NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/test-cases" className={link}>Test Cases</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
           </nav>
-          <span className="text-sm text-mute">Role: {role}</span>
+          {isAdmin && <NavLink to="/users" aria-label="Users" title="Manage users" className={({ isActive }: any) => `grid h-8 w-8 shrink-0 place-items-center rounded-full ${isActive ? 'bg-mint text-brand' : 'text-mute hover:bg-slate-100 hover:text-ink'}`}><UsersIcon size={16} /></NavLink>}
+          <span className="whitespace-nowrap text-sm text-mute">Role: {role}</span>
           <button onClick={() => setUid(null)} title="Sign out" aria-label="Sign out" className="w-8 h-8 rounded-full bg-brand text-white text-xs font-semibold grid place-items-center">{me?.name.split(' ').map((x: string) => x[0]).join('')}</button>
         </div>
       </header>
@@ -290,7 +292,7 @@ function ProjectD() {
   const nav = useNavigate();
   const { model: m, d, project, can, act, uid, pid, users } = useApp(); const all = d.statAll();
   const memberIds = new Set(m.members.map((member: any) => member.id));
-  const availableUsers = users.filter((user: any) => !memberIds.has(user.id));
+  const availableUsers = users.filter((user: any) => user.active !== false && !memberIds.has(user.id));
   const managerCount = m.members.filter((member: any) => member.role === 'Project Manager').length;
   return <Page crumbs={[['Overview', '/'], [project.name]]} title={project.name} badge={<Badge s={project.status} />}
     actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
@@ -302,7 +304,7 @@ function ProjectD() {
     <Section title={`Members (${m.members.length})`}>
       <div className="divide-y divide-line">
         {m.members.map((member: any) => <div key={member.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-          <div>{member.name} <span className="text-mute">— {member.role}</span></div>
+          <div>{member.name} <span className="text-mute">— {member.role}</span>{member.active === false && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-mute">Deactivated</span>}</div>
           {can('manage') && <button type="button" disabled={member.id === uid || (member.role === 'Project Manager' && managerCount === 1)}
             aria-label={`Remove ${member.name}`} title={member.id === uid ? 'You cannot remove yourself' : member.role === 'Project Manager' && managerCount === 1 ? 'A project must have at least one Project Manager' : 'Remove member'}
             onClick={() => {
@@ -503,13 +505,27 @@ function RunD() {
   </Page>;
 }
 
+function NoProjects({ name, onSignOut }: { name?: string; onSignOut: () => void }) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-slate-50 px-6">
+      <div className="card max-w-md p-8 text-center">
+        <Logo />
+        <h1 className="mt-6 text-lg font-semibold">{name ? `Welcome, ${name.split(' ')[0]}` : 'Welcome'}</h1>
+        <p className="mt-2 text-sm text-mute">You are not a member of any project yet. Ask a Project Manager to add you, then sign in again.</p>
+        <button className="btn mt-6" onClick={onSignOut}><LogOut size={14} />Sign out</button>
+      </div>
+    </main>
+  );
+}
+
 function Gate() {
-  const { uid, model, project } = useApp();
+  const { uid, model, project, projects, projectsLoaded, users, setUid } = useApp();
   if (!uid) return <Login />;
+  if (projectsLoaded && !projects.length) return <NoProjects name={users.find((user: any) => user.id === uid)?.name} onSignOut={() => setUid(null)} />;
   if (!project || !model) return <Shell><div className="p-10 text-center text-mute">Loading project…</div></Shell>;
   return <Shell><Routes>
     <Route path="/" element={<Overview />} /><Route path="/tree" element={<Tree />} /><Route path="/requirements" element={<Requirements />} />
-    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<TestCases />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} />
+    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<TestCases />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} /><Route path="/users" element={<Users />} />
     <Route path="/s/:id" element={<SprintD />} /><Route path="/e/:id" element={<EpicD />} /><Route path="/r/:id" element={<ReqD />} />
     <Route path="/t/:id" element={<TcD />} /><Route path="/run/:id" element={<RunD />} /><Route path="*" element={<Navigate to="/" />} />
   </Routes></Shell>;

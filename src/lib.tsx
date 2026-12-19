@@ -44,6 +44,7 @@ export function Provider({ children }: { children: ReactNode }) {
   const [pid, setPid] = useState<number | null>(() => Number(localStorage.getItem('testa.pid')) || null);
   const [users, setUsers] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [model, setModel] = useState<any>(null);
   const [toasts, setToasts] = useState<any[]>([]);
   const [exp, setExp] = useState<Set<string> | null>(null); // tree expansion survives navigation
@@ -53,12 +54,13 @@ export function Provider({ children }: { children: ReactNode }) {
     const id = Math.random(); setToasts(t => [...t, { id, msg, err }]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
   };
-  useEffect(() => { api('/users', null).then(setUsers).catch(e => setFatal(e.message)); }, []);
+  const loadUsers = useCallback(() => api('/users', null).then(setUsers).catch(e => setFatal(e.message)), []);
+  useEffect(() => { loadUsers(); }, [loadUsers]);
   useEffect(() => { uid ? localStorage.setItem('testa.uid', String(uid)) : localStorage.removeItem('testa.uid'); }, [uid]);
   useEffect(() => { if (pid) localStorage.setItem('testa.pid', String(pid)); }, [pid]);
   const loadProjects = useCallback(() => {
-    if (!uid) { setProjects([]); return Promise.resolve(); }
-    return api('/me/projects', uid).then(p => { setProjects(p); setPid((cur: number | null) => (p.find((x: any) => x.id === cur) ? cur : p[0]?.id ?? null)); }).catch(() => setUid(null));
+    if (!uid) { setProjects([]); setProjectsLoaded(false); return Promise.resolve(); }
+    return api('/me/projects', uid).then(p => { setProjects(p); setProjectsLoaded(true); setPid((cur: number | null) => (p.find((x: any) => x.id === cur) ? cur : p[0]?.id ?? null)); }).catch(() => setUid(null));
   }, [uid]);
   useEffect(() => { loadProjects(); }, [loadProjects]);
   const load = useCallback(() => (pid && uid ? api(`/projects/${pid}/model`, uid).then(setModel).catch(e => toast(e.message, true)) : Promise.resolve()), [pid, uid]);
@@ -66,11 +68,13 @@ export function Provider({ children }: { children: ReactNode }) {
 
   const project = projects.find(p => p.id === pid);
   const role = project?.role;
+  // The backend decides; this only hides controls. A Project Manager of any project may manage users.
+  const isAdmin = projects.some(p => p.role === 'Project Manager');
   const d = useMemo(() => (model ? derive(model) : null), [model]);
   const act = async (fn: () => Promise<any>, msg: string) => {
-    try { const r = await fn(); await Promise.all([load(), loadProjects()]); toast(msg); return r; } catch (e: any) { toast(e.message, true); }
+    try { const r = await fn(); await Promise.all([load(), loadProjects(), loadUsers()]); toast(msg); return r; } catch (e: any) { toast(e.message, true); }
   };
-  const value = { uid, setUid, users, projects, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
+  const value = { uid, setUid, users, projects, projectsLoaded, isAdmin, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
   return (
     <Ctx.Provider value={value}>
       {children}
@@ -91,7 +95,7 @@ export const Logo = ({ icon }: { icon?: boolean }) => (
 );
 const BADGE: any = {
   verified: ['Verified', '#10B981'], passed: ['Passed', '#10B981'], failed: ['Failed', '#EF4444'], waiting: ['Waiting for Tests', '#F59E0B'],
-  active: ['Active', '#059669'], on_hold: ['On hold', '#F59E0B'], archived: ['Archived', '#64748B'], completed: ['Completed', '#64748B'], planned: ['Planned', '#64748B'],
+  active: ['Active', '#059669'], on_hold: ['On hold', '#F59E0B'], archived: ['Archived', '#64748B'], inactive: ['Deactivated', '#64748B'], completed: ['Completed', '#64748B'], planned: ['Planned', '#64748B'],
 };
 export const PROJECT_STATUS: Record<string, string> = { active: 'Active', on_hold: 'On hold', archived: 'Archived' };
 export const Badge = ({ s }: { s: string }) => {
