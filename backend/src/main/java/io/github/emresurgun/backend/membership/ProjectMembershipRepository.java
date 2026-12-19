@@ -12,6 +12,8 @@ public interface ProjectMembershipRepository extends JpaRepository<ProjectMember
 
     List<ProjectMembership> findAllByUser_IdAndUser_EnabledTrue(Long userId);
 
+    List<ProjectMembership> findAllByUser_IdOrderByIdAsc(Long userId);
+
     List<ProjectMembership> findAllByProject_IdAndUser_EnabledTrueOrderByIdAsc(Long projectId);
 
     Optional<ProjectMembership> findByProject_IdAndUser_Id(Long projectId, Long userId);

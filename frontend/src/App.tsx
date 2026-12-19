@@ -1,9 +1,11 @@
 import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut, Users as UsersIcon } from 'lucide-react';
-import { FormEvent, useMemo, useState, ReactNode } from 'react';
+import { FormEvent, useEffect, useMemo, useState, ReactNode } from 'react';
 import AiInsights from './components/AiInsights';
-import TestCaseForm, { emptyDraft } from './components/TestCaseForm';
-import TestCases, { requirementOptions } from './pages/TestCases';
+import TestCaseForm from './components/TestCaseForm';
+import UnitTests, { UnitTestDetail } from './pages/UnitTests';
+import TestScenarios from './pages/TestScenarios';
+import { requirementOptions } from './pages/TestCases';
 import Users from './pages/Users';
 import { Provider, useApp, api, resetDemoData, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
 import { DEMO_PASSWORD } from './mock';
@@ -151,7 +153,7 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           <nav className="flex min-w-0 flex-1 justify-center gap-0.5">
             <NavLink to="/" end className={link}>Overview</NavLink><NavLink to="/tree" className={link}>Traceability Tree</NavLink>
-            <NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/test-cases" className={link}>Test Cases</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
+            <NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/test-scenarios" className={link}>Test Scenarios</NavLink><NavLink to="/test-cases" className={link}>Unit Tests</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
           </nav>
           {isAdmin && <NavLink to="/users" aria-label="Users" title="Manage users" className={({ isActive }: any) => `grid h-8 w-8 shrink-0 place-items-center rounded-full ${isActive ? 'bg-mint text-brand' : 'text-mute hover:bg-slate-100 hover:text-ink'}`}><UsersIcon size={16} /></NavLink>}
           <span className="whitespace-nowrap text-sm text-mute">Role: {role}</span>
@@ -406,21 +408,25 @@ function EpicD() {
 
 function ReqD() {
   const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid, pid } = useApp();
+  const [scenarios, setScenarios] = useState<any[]>([]);
+  useEffect(() => {
+    api(`/projects/${pid}/test-scenarios`, uid).then((items: any[]) => setScenarios(items.filter(item => item.requirementId === Number(id)))).catch(() => setScenarios([]));
+  }, [id, pid, uid]);
   const r = by(m.reqs, id); if (!r) return <NF />;
-  const e = by(m.epics, r.epic_id); const s = by(m.sprints, e.sprint_id); const tcs = d.tcsOf(r); const free = m.tcs.filter((t: any) => !t.requirement_id);
+  const e = by(m.epics, r.epic_id); const s = by(m.sprints, e.sprint_id);
   return <Page crumbs={[['Overview', '/'], ['Requirements', '/requirements'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code, `/e/${e.id}`], [r.code]]} title={`${r.code}: ${r.title}`} badge={<Badge s={d.reqSt(r)} />}
     actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${r.code}? Its test cases will be unlinked.`) && await act(() => api(`/requirements/${r.id}`, uid, 'DELETE'), 'Requirement deleted')) nav('/requirements'); }}><Trash2 size={14} />Delete requirement</button>}>
     <Section title="Details"><p className="text-sm mb-4">{r.description || 'No description.'}</p>
       <div className="grid grid-cols-4 gap-4"><Meta k="Priority" v={r.priority} /><Meta k="Epic" v={<Link className="text-brand" to={`/e/${e.id}`}>{e.code}: {e.title}</Link>} /><Meta k="Sprint" v={s?.name ?? '—'} /><Meta k="Status" v={<Badge s={d.reqSt(r)} />} /></div></Section>
     <Section title="Acceptance criteria">{lines(r.criteria).length ? <ul className="list-disc pl-5 text-sm space-y-1">{lines(r.criteria).map((l, i) => <li key={i}>{l}</li>)}</ul> : <p className="text-sm text-mute">None recorded.</p>}</Section>
-    <Section title={`Linked test cases (${tcs.length})`}>
-      {!tcs.length && <p className="text-sm text-mute">No test cases linked, so this requirement is waiting for tests.</p>}
-      {tcs.map((t: any) => <div key={t.id} className="flex items-center justify-between gap-3 py-1.5 text-sm"><Link to={`/t/${t.id}`} className="hover:text-brand">{t.code}: {t.title}</Link>
-        <span className="flex items-center gap-2"><Badge s={d.tcSt(t)} /><Link to={`/t/${t.id}`} className="btn btn-primary"><Play size={14} />Run test case</Link>{can('manage') && <button className="btn" onClick={() => act(() => api(`/test-cases/${t.id}/link`, uid, 'PUT', { requirement_id: null }), 'Test case unlinked')}>Unlink</button>}</span></div>)}
-      {can('manage') && free.length > 0 && <div className="mt-3"><Form label="Link test case" submit={(v: any) => act(() => api(`/test-cases/${v.tc}/link`, uid, 'PUT', { requirement_id: r.id }), 'Test case linked')}
-        fields={[{ name: 'tc', label: 'Unlinked test cases', type: 'select', options: free.map((t: any) => [t.id, `${t.code} ${t.title}`]) }]} /></div>}</Section>
-    {can('author') && <Section title="New test case"><TestCaseForm initial={emptyDraft(String(r.id))} submitLabel="Create test case" resetOnSuccess
-      onSubmit={(v: any) => act(() => api(`/projects/${pid}/test-cases`, uid, 'POST', { ...v, requirement_id: r.id }), 'Test case created')} /></Section>}
+    <Section title="Test scenarios">
+      {scenarios.map(scenario => <div key={scenario.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-2 text-sm last:border-0">
+        <Link to={`/test-scenarios#${scenario.id}`} className="font-medium text-brand hover:underline">{scenario.title}</Link>
+        <span className="text-mute">{scenario.unitTests.length} unit tests</span>
+      </div>)}
+      {!scenarios.length && <p className="mb-3 text-sm text-mute">No test scenarios are linked to this requirement yet.</p>}
+      {can('author') && <Link className="btn btn-primary mt-3" to={`/test-scenarios?requirement=${r.id}`}><Plus size={14} />Create scenario for this requirement</Link>}
+    </Section>
     {can('manage') && <Section title="Edit requirement"><Form key={r.title + r.criteria + r.description} label="Save changes" submit={(v: any) => act(() => api(`/requirements/${r.id}`, uid, 'PUT', v), 'Requirement saved')} fields={[
       { name: 'title', label: 'Title', defaultValue: r.title, required: true }, { name: 'priority', label: 'Priority', type: 'select', defaultValue: r.priority, options: ['High', 'Medium', 'Low'].map(x => [x, x]) },
       { name: 'description', label: 'Description', type: 'textarea', defaultValue: r.description }, { name: 'criteria', label: 'Acceptance criteria', type: 'textarea', defaultValue: r.criteria }]} /></Section>}
@@ -469,22 +475,8 @@ function TcD() {
 
 // ---------- Test runs ----------
 function Runs() {
-  const { model: m } = useApp(); const [f, setF] = useState<any>({ sprint: '', user: '', result: '', from: '' });
-  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
-  const rows = m.runs.filter((x: any) => (!f.sprint || x.sprint_id == f.sprint) && (!f.user || x.user_id == f.user) && (!f.from || x.executed_at.slice(0, 10) >= f.from)
-    && (!f.result || (f.result === 'failed' ? x.failed > 0 : x.failed === 0 && x.total > 0)));
   return <Page crumbs={[['Overview', '/'], ['Test Runs']]} title="Test Runs">
-    <div className="flex flex-wrap gap-2 mb-4">
-      <select aria-label="Sprint" className="input w-auto" value={f.sprint} onChange={set('sprint')}><option value="">All sprints</option>{m.sprints.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-      <select aria-label="Tester" className="input w-auto" value={f.user} onChange={set('user')}><option value="">All testers</option>{m.members.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
-      <select aria-label="Result" className="input w-auto" value={f.result} onChange={set('result')}><option value="">All results</option><option value="passed">All passed</option><option value="failed">Has failures</option></select>
-      <input aria-label="From date" type="date" className="input w-auto" value={f.from} onChange={set('from')} /></div>
-    {!rows.length ? <Empty>No test runs match. Open a test case and start a run.</Empty> : <div className="card divide-y divide-line">{rows.map((x: any) => (
-      <Link key={x.id} to={`/run/${x.id}`} className="p-3 grid grid-cols-12 gap-2 items-center text-sm hover:bg-slate-50">
-        <b className="col-span-1">#{x.id}</b><span className="col-span-3">{x.code}: {x.title}</span><span className="col-span-2 text-mute">{by(m.sprints, x.sprint_id)?.name ?? '—'}</span>
-        <span className="col-span-2 text-mute">{new Date(x.executed_at).toLocaleDateString()} · {x.by}</span>
-        <span className="col-span-3"><Counts c={{ passed: x.passed, failed: x.failed, waiting: Math.max(0, steps(m, x.tc_id) - x.total) }} /></span>
-        <span className="col-span-1 font-medium">{x.total ? Math.round(x.passed / x.total * 100) : 0}%</span></Link>))}</div>}
+    <Empty>JUnit execution history will appear here after the test runner service is connected. Unit tests and requirement scenarios are already stored in the backend.</Empty>
   </Page>;
 }
 const steps = (m: any, tc: number) => m.steps.filter((s: any) => s.test_case_id === tc).length;
@@ -525,7 +517,7 @@ function Gate() {
   if (!project || !model) return <Shell><div className="p-10 text-center text-mute">Loading project…</div></Shell>;
   return <Shell><Routes>
     <Route path="/" element={<Overview />} /><Route path="/tree" element={<Tree />} /><Route path="/requirements" element={<Requirements />} />
-    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<TestCases />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} /><Route path="/users" element={<Users />} />
+    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<UnitTests />} /><Route path="/unit-tests/:id" element={<UnitTestDetail />} /><Route path="/test-scenarios" element={<TestScenarios />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} /><Route path="/users" element={<Users />} />
     <Route path="/s/:id" element={<SprintD />} /><Route path="/e/:id" element={<EpicD />} /><Route path="/r/:id" element={<ReqD />} />
     <Route path="/t/:id" element={<TcD />} /><Route path="/run/:id" element={<RunD />} /><Route path="*" element={<Navigate to="/" />} />
   </Routes></Shell>;

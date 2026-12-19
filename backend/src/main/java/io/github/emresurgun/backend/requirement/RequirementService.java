@@ -5,6 +5,8 @@ import io.github.emresurgun.backend.epic.EpicRepository;
 import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.project.Project;
 import io.github.emresurgun.backend.project.ProjectRepository;
+import io.github.emresurgun.backend.testcase.TestScenarioRepository;
+import io.github.emresurgun.backend.testcase.UnitTestRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,17 +30,23 @@ public class RequirementService {
     private final EpicRepository epicRepository;
     private final ProjectRepository projectRepository;
     private final ProjectAccessService projectAccessService;
+    private final TestScenarioRepository testScenarioRepository;
+    private final UnitTestRepository unitTestRepository;
 
     public RequirementService(
             RequirementRepository requirementRepository,
             EpicRepository epicRepository,
             ProjectRepository projectRepository,
-            ProjectAccessService projectAccessService
+            ProjectAccessService projectAccessService,
+            TestScenarioRepository testScenarioRepository,
+            UnitTestRepository unitTestRepository
     ) {
         this.requirementRepository = requirementRepository;
         this.epicRepository = epicRepository;
         this.projectRepository = projectRepository;
         this.projectAccessService = projectAccessService;
+        this.testScenarioRepository = testScenarioRepository;
+        this.unitTestRepository = unitTestRepository;
     }
 
     @Transactional(readOnly = true)
@@ -87,7 +95,8 @@ public class RequirementService {
         Requirement requirement = getRequirement(requirementId);
         Long projectId = requirement.getEpic().getSprint().getProject().getId();
         projectAccessService.requireManagerOrAdmin(projectId, actingEmail);
-        // Future test-case rows must be deleted or block this operation before this requirement can be removed.
+        unitTestRepository.detachAllFromRequirement(requirementId);
+        testScenarioRepository.deleteAllByRequirement_Id(requirementId);
         requirementRepository.delete(requirement);
     }
 

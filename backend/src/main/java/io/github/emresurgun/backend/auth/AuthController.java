@@ -2,6 +2,7 @@ package io.github.emresurgun.backend.auth;
 
 import io.github.emresurgun.backend.user.User;
 import io.github.emresurgun.backend.user.UserRepository;
+import io.github.emresurgun.backend.user.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -18,12 +19,14 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Exposes CSRF, login, current-session, and logout endpoints; called by the frontend and delegates
@@ -37,15 +40,18 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
     private final UserRepository userRepository;
+    private final UserService userService;
 
     public AuthController(
             AuthenticationManager authenticationManager,
             SecurityContextRepository securityContextRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            UserService userService
     ) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.userRepository = userRepository;
+        this.userService = userService;
     }
 
     @GetMapping("/csrf")
@@ -60,6 +66,15 @@ public class AuthController {
                 .orElseThrow(() -> new AuthenticationServiceException("Authenticated user was not found"));
 
         return new LoginResponse(user.getId());
+    }
+
+    @PutMapping("/password")
+    public Map<String, Boolean> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            Authentication authentication
+    ) {
+        userService.changePassword(authentication.getName(), request.currentPassword(), request.newPassword());
+        return Map.of("ok", true);
     }
 
     @PostMapping("/logout")

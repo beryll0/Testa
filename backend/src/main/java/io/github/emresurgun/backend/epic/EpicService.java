@@ -6,6 +6,8 @@ import io.github.emresurgun.backend.project.ProjectRepository;
 import io.github.emresurgun.backend.requirement.RequirementRepository;
 import io.github.emresurgun.backend.sprint.Sprint;
 import io.github.emresurgun.backend.sprint.SprintRepository;
+import io.github.emresurgun.backend.testcase.TestScenarioRepository;
+import io.github.emresurgun.backend.testcase.UnitTestRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,19 +30,25 @@ public class EpicService {
     private final ProjectRepository projectRepository;
     private final ProjectAccessService projectAccessService;
     private final RequirementRepository requirementRepository;
+    private final TestScenarioRepository testScenarioRepository;
+    private final UnitTestRepository unitTestRepository;
 
     public EpicService(
             EpicRepository epicRepository,
             SprintRepository sprintRepository,
             ProjectRepository projectRepository,
             ProjectAccessService projectAccessService,
-            RequirementRepository requirementRepository
+            RequirementRepository requirementRepository,
+            TestScenarioRepository testScenarioRepository,
+            UnitTestRepository unitTestRepository
     ) {
         this.epicRepository = epicRepository;
         this.sprintRepository = sprintRepository;
         this.projectRepository = projectRepository;
         this.projectAccessService = projectAccessService;
         this.requirementRepository = requirementRepository;
+        this.testScenarioRepository = testScenarioRepository;
+        this.unitTestRepository = unitTestRepository;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +93,10 @@ public class EpicService {
     public void deleteEpic(Long epicId, String actingEmail) {
         Epic epic = getEpic(epicId);
         projectAccessService.requireManagerOrAdmin(epic.getSprint().getProject().getId(), actingEmail);
+        requirementRepository.findAllByEpic_IdOrderByCodeAsc(epicId).forEach(requirement -> {
+            unitTestRepository.detachAllFromRequirement(requirement.getId());
+            testScenarioRepository.deleteAllByRequirement_Id(requirement.getId());
+        });
         requirementRepository.deleteAllByEpic_Id(epicId);
         epicRepository.delete(epic);
     }

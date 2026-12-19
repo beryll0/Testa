@@ -109,6 +109,14 @@ public class User {
         enabled = false;
     }
 
+    public void activate() {
+        enabled = true;
+    }
+
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public boolean isAdmin() {
         return admin;
     }

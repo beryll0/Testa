@@ -5,6 +5,8 @@ import io.github.emresurgun.backend.epic.EpicRepository;
 import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.membership.ProjectMembershipRepository;
 import io.github.emresurgun.backend.requirement.RequirementRepository;
+import io.github.emresurgun.backend.testcase.TestScenarioRepository;
+import io.github.emresurgun.backend.testcase.UnitTestRepository;
 import io.github.emresurgun.backend.sprint.SprintRepository;
 import io.github.emresurgun.backend.user.User;
 import io.github.emresurgun.backend.user.UserRepository;
@@ -34,6 +36,8 @@ public class ProjectService {
     private final SprintRepository sprintRepository;
     private final EpicRepository epicRepository;
     private final RequirementRepository requirementRepository;
+    private final TestScenarioRepository testScenarioRepository;
+    private final UnitTestRepository unitTestRepository;
 
     public ProjectService(
             ProjectRepository projectRepository,
@@ -42,7 +46,9 @@ public class ProjectService {
             ProjectAccessService projectAccessService,
             SprintRepository sprintRepository,
             EpicRepository epicRepository,
-            RequirementRepository requirementRepository
+            RequirementRepository requirementRepository,
+            TestScenarioRepository testScenarioRepository,
+            UnitTestRepository unitTestRepository
     ) {
         this.projectRepository = projectRepository;
         this.membershipRepository = membershipRepository;
@@ -51,6 +57,8 @@ public class ProjectService {
         this.sprintRepository = sprintRepository;
         this.epicRepository = epicRepository;
         this.requirementRepository = requirementRepository;
+        this.testScenarioRepository = testScenarioRepository;
+        this.unitTestRepository = unitTestRepository;
     }
 
     @Transactional
@@ -90,6 +98,9 @@ public class ProjectService {
         projectAccessService.requireManagerOrAdmin(projectId, actingEmail);
 
         // Remove child rows from the leaves upward to preserve the required project hierarchy.
+        unitTestRepository.detachAllFromProjectScenarios(projectId);
+        testScenarioRepository.deleteAllByProject_Id(projectId);
+        unitTestRepository.deleteAllByProject_Id(projectId);
         requirementRepository.deleteAllByEpic_Sprint_Project_Id(projectId);
         epicRepository.deleteAllBySprint_Project_Id(projectId);
         membershipRepository.deleteAllByProject_Id(projectId);

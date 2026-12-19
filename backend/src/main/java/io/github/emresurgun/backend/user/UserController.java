@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,7 +31,7 @@ public class UserController {
         this.userService = userService;
     }
 
-    // TODO(frontend): Add account management UI and load users after login; current UI only manages project memberships.
+    // Active users are also used by the project membership picker.
     @GetMapping
     public List<UserResponse> getUsers() {
         return userService.getUsers();
@@ -51,5 +52,25 @@ public class UserController {
     ) {
         userService.deleteUser(userId, authentication.getName());
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{userId}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<java.util.Map<String, Boolean>> deactivateUser(
+            @PathVariable Long userId,
+            Authentication authentication
+    ) {
+        userService.deactivateUser(userId, authentication.getName());
+        return ResponseEntity.ok(java.util.Map.of("ok", true));
+    }
+
+    @PostMapping("/{userId}/activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<java.util.Map<String, Boolean>> activateUser(
+            @PathVariable Long userId,
+            Authentication authentication
+    ) {
+        userService.activateUser(userId, authentication.getName());
+        return ResponseEntity.ok(java.util.Map.of("ok", true));
     }
 }

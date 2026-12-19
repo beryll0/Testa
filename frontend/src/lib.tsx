@@ -1,14 +1,45 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { request, resetDb } from './mock';
+import { config } from './config';
+import { resetDb } from './mock';
 
 const CAN: Record<string, string[]> = {
   manage: ['Project Manager'], execute: ['Project Manager', 'Developer', 'QA Analyst'], author: ['Project Manager', 'QA Analyst'],
 };
 
-export async function api(path: string, uid: number | null, method = 'GET', body?: any) {
-  await Promise.resolve(); // keep the call asynchronous, like a network request
-  return request(path, uid, method, body);
+type CsrfToken = { headerName: string; token: string };
+let csrfToken: CsrfToken | null = null;
+const apiRoot = `${config.apiBaseUrl.replace(/\/$/, '')}/api/v1`;
+
+async function getCsrfToken() {
+  if (csrfToken) return csrfToken;
+  const response = await fetch(`${apiRoot}/auth/csrf`, { credentials: 'include' });
+  if (!response.ok) throw new Error('Could not get a CSRF token from the backend.');
+  csrfToken = await response.json() as CsrfToken;
+  return csrfToken;
+}
+
+export async function api(path: string, _uid: number | null, method = 'GET', body?: any) {
+  const verb = method.toUpperCase();
+  const headers = new Headers();
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(verb)) {
+    const csrf = await getCsrfToken();
+    headers.set(csrf.headerName, csrf.token);
+  }
+  const response = await fetch(`${apiRoot}${path.startsWith('/') ? path : `/${path}`}`, {
+    method: verb, headers, credentials: 'include',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const raw = await response.text();
+  let payload: any = null;
+  if (raw) { try { payload = JSON.parse(raw); } catch { payload = raw; } }
+  if (!response.ok) {
+    if (response.status === 403) csrfToken = null;
+    throw new Error(payload?.message || payload?.error || `Backend request failed (${response.status})`);
+  }
+  if (path === '/auth/logout') csrfToken = null;
+  return payload;
 }
 
 // ---- Derived statistics: the single place where statuses are computed from steps ----
@@ -40,7 +71,7 @@ export const resetDemoData = () => { resetDb(); localStorage.removeItem('testa.u
 export const useApp = () => useContext(Ctx);
 
 export function Provider({ children }: { children: ReactNode }) {
-  const [uid, setUid] = useState<number | null>(() => Number(localStorage.getItem('testa.uid')) || null);
+  const [uid, setUid] = useState<number | null>(null);
   const [pid, setPid] = useState<number | null>(() => Number(localStorage.getItem('testa.pid')) || null);
   const [users, setUsers] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
@@ -54,9 +85,15 @@ export function Provider({ children }: { children: ReactNode }) {
     const id = Math.random(); setToasts(t => [...t, { id, msg, err }]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
   };
-  const loadUsers = useCallback(() => api('/users', null).then(setUsers).catch(e => setFatal(e.message)), []);
+  const [authReady, setAuthReady] = useState(false);
+  useEffect(() => {
+    localStorage.removeItem('testa.uid');
+    api('/auth/me', null).then((me: any) => setUid(me.id)).catch(() => setUid(null)).finally(() => setAuthReady(true));
+  }, []);
+  const loadUsers = useCallback(() => uid
+    ? api('/users', uid).then(setUsers).catch(e => setFatal(e.message))
+    : Promise.resolve(setUsers([])), [uid]);
   useEffect(() => { loadUsers(); }, [loadUsers]);
-  useEffect(() => { uid ? localStorage.setItem('testa.uid', String(uid)) : localStorage.removeItem('testa.uid'); }, [uid]);
   useEffect(() => { if (pid) localStorage.setItem('testa.pid', String(pid)); }, [pid]);
   const loadProjects = useCallback(() => {
     if (!uid) { setProjects([]); setProjectsLoaded(false); return Promise.resolve(); }
@@ -69,12 +106,13 @@ export function Provider({ children }: { children: ReactNode }) {
   const project = projects.find(p => p.id === pid);
   const role = project?.role;
   // The backend decides; this only hides controls. A Project Manager of any project may manage users.
-  const isAdmin = projects.some(p => p.role === 'Project Manager');
+  const isAdmin = users.some((user: any) => user.id === uid && user.admin);
   const d = useMemo(() => (model ? derive(model) : null), [model]);
   const act = async (fn: () => Promise<any>, msg: string) => {
     try { const r = await fn(); await Promise.all([load(), loadProjects(), loadUsers()]); toast(msg); return r; } catch (e: any) { toast(e.message, true); }
   };
-  const value = { uid, setUid, users, projects, projectsLoaded, isAdmin, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
+  const logout = async () => { try { await api('/auth/logout', uid, 'POST'); } catch { /* The local session may already have expired. */ } setUid(null); setModel(null); setProjects([]); setPid(null); };
+  const value = { uid, setUid, logout, users, projects, projectsLoaded, authReady, isAdmin, pid, setPid, project, role, model, d, act, exp, setExp, toast, can: (a: string) => CAN[a].includes(role), fatal };
   return (
     <Ctx.Provider value={value}>
       {children}

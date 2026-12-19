@@ -46,6 +46,20 @@ public class ProjectAccessService {
         return user;
     }
 
+    /** Allows project managers and QA analysts to author automated-test metadata. */
+    public User requireAuthorOrAdmin(Long projectId, String email) {
+        User user = getActiveUser(email);
+        if (user.isAdmin()) {
+            return user;
+        }
+        ProjectMembership membership = membershipRepository.findByProject_IdAndUser_Id(projectId, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a member of this project"));
+        if (!"Project Manager".equals(membership.getRole()) && !"QA Analyst".equals(membership.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only a Project Manager, QA Analyst, or admin can author tests");
+        }
+        return user;
+    }
+
     private User getActiveUser(String email) {
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         return userRepository.findByEmail(normalizedEmail)
