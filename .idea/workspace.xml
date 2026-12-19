@@ -4,7 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="Added spring security dependency and security config" />
+    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="feat(auth): load users from database">
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/io/github/emresurgun/backend/auth/DatabaseUserDetailsService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/io/github/emresurgun/backend/auth/DatabaseUserDetailsService.java" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -162,7 +164,7 @@
       <updated>1797621009044</updated>
       <workItem from="1797621010060" duration="1055000" />
       <workItem from="1797622081874" duration="5455000" />
-      <workItem from="1797677698432" duration="3985000" />
+      <workItem from="1797677698432" duration="4306000" />
     </task>
     <task id="LOCAL-00001" summary="initial backend creation">
       <option name="closed" value="true" />
@@ -188,7 +190,31 @@
       <option name="project" value="LOCAL" />
       <updated>1797684707488</updated>
     </task>
-    <option name="localTasksCounter" value="4" />
+    <task id="LOCAL-00004" summary="feat(user): add user persistence entity">
+      <option name="closed" value="true" />
+      <created>1797684841848</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1797684841848</updated>
+    </task>
+    <task id="LOCAL-00005" summary="feat(user): add user repository">
+      <option name="closed" value="true" />
+      <created>1797684920276</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1797684920276</updated>
+    </task>
+    <task id="LOCAL-00006" summary="feat(auth): load users from database">
+      <option name="closed" value="true" />
+      <created>1797685077276</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1797685077276</updated>
+    </task>
+    <option name="localTasksCounter" value="7" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -208,6 +234,9 @@
   <component name="VcsManagerConfiguration">
     <MESSAGE value="initial backend creation" />
     <MESSAGE value="Added spring security dependency and security config" />
-    <option name="LAST_COMMIT_MESSAGE" value="Added spring security dependency and security config" />
+    <MESSAGE value="feat(user): add user persistence entity" />
+    <MESSAGE value="feat(user): add user repository" />
+    <MESSAGE value="feat(auth): load users from database" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat(auth): load users from database" />
   </component>
 </project>
