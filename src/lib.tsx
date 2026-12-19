@@ -84,8 +84,8 @@ export function Provider({ children }: { children: ReactNode }) {
 // ---- Presentational helpers ----
 export const Logo = ({ icon }: { icon?: boolean }) => (
   <span className="inline-flex items-center gap-2">
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="#059669" />
-      <g fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M8 9h16M16 9v6M16 15l-5 5M16 15l5 5" /><path d="M9 21.5l2 2 3.5-4" /></g></svg>
+    {/* Same file as the browser tab icon, so the two can never drift apart. */}
+    <img src="/favicon.svg" width={30} height={30} alt="" aria-hidden />
     {!icon && <span className="text-xl font-semibold tracking-tight text-slate-800">testa</span>}
   </span>
 );
