@@ -32,7 +32,7 @@ const seed = (): Row => {
   const R = (a: any[]) => ({ id: a[0], epic_id: a[1], code: a[2], title: a[3], description: a[4], priority: a[5], criteria: a[6] });
   return {
     seq: { project: 10, sprint: 10, epic: 10, req: 20, tc: 20, step: 1000, run: 100, result: 1000 },
-    users: [[1, 'Alex Morgan', 'alex@testa.dev'], [2, 'Dana Lee', 'dana@testa.dev'], [3, 'Sam Rivera', 'sam@testa.dev']].map(a => ({ id: a[0], name: a[1], email: a[2] })),
+    users: [[1, 'Alex Morgan', 'alex@testa.dev'], [2, 'Dana Lee', 'dana@testa.dev'], [3, 'Sam Rivera', 'sam@testa.dev']].map(a => ({ id: a[0], name: a[1], email: a[2], active: true })),
     projects: [{ id: 1, name: 'CloudCommerce Platform', description: 'Multi-tenant e-commerce platform: auth, payments and order management.', status: 'active' },
       { id: 2, name: 'Atlas Mobile App', description: 'Companion mobile app for field teams.', status: 'active' }],
     memberships: [[1, 1, 'Project Manager'], [1, 2, 'Developer'], [1, 3, 'QA Analyst'], [2, 1, 'Developer'], [2, 3, 'Project Manager']].map(a => ({ project_id: a[0], user_id: a[1], role: a[2] })),
@@ -73,6 +73,13 @@ const auth = (db: Row, uid: number, pid: number, perm: string) => {
   if (!m) fail('You are not a member of this project');
   if (!PERMS[perm].includes(m.role)) fail(`${m.role} is not allowed to do this`);
 };
+// Accounts created before `active` existed have no flag, so only an explicit false means deactivated.
+const isActive = (u: Row) => u.active !== false;
+// There is no global admin role: a user who is Project Manager of at least one project may manage users.
+const requireAdmin = (db: Row, uid: number) => {
+  if (!db.memberships.some((x: Row) => x.user_id === uid && x.role === 'Project Manager')) fail('Only Project Managers can manage users');
+};
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const nextCode = (prefix: string, codes: string[], width = 2) => `${prefix}-${String(Math.max(0, ...codes.map(c => parseInt(c.split('-')[1]) || 0)) + 1).padStart(width, '0')}`;
 const reqProject = (db: Row, id: number) => { const r = db.reqs.find((x: Row) => x.id === id) ?? fail('requirement not found'); return db.epics.find((e: Row) => e.id === r.epic_id).project_id; };
 const tcProject = (db: Row, id: number) => (db.tcs.find((x: Row) => x.id === id) ?? fail('test case not found')).project_id;
@@ -99,20 +106,55 @@ function model(db: Row, pid: number) {
     .sort((a: Row, b: Row) => a.run_id - b.run_id || a.num - b.num);
   return {
     sprints: db.sprints.filter((s: Row) => s.project_id === pid).sort((a: Row, b: Row) => a.start_date.localeCompare(b.start_date)), epics, reqs, tcs, steps, runs, results,
-    members: db.memberships.filter((m: Row) => m.project_id === pid).map((m: Row) => ({ id: m.user_id, name: db.users.find((u: Row) => u.id === m.user_id).name, role: m.role })),
+    members: db.memberships.filter((m: Row) => m.project_id === pid).map((m: Row) => ({ id: m.user_id, name: db.users.find((u: Row) => u.id === m.user_id).name, role: m.role, active: isActive(db.users.find((u: Row) => u.id === m.user_id)) })),
   };
 }
 
 export async function request(path: string, uid: number | null, method: string, body: Row = {}): Promise<any> {
   const db = load(); const u = uid ?? 0; let m: RegExpMatchArray | null;
+  if (uid != null && !isActive(db.users.find((x: Row) => x.id === uid) ?? { active: false })) fail('This account is deactivated');
   const route = (re: RegExp, meth: string) => (method === meth && (m = path.match(re))) ? m : null;
   const save_ = <T,>(v: T) => { save(db); return v; };
 
-  if (route(/^\/users$/, 'GET')) return db.users;
+  // Mock only: the sign-in page lists demo accounts. A real backend should not expose this without authentication.
+  if (route(/^\/users$/, 'GET')) return db.users.map((x: Row) => ({ ...x, active: isActive(x) }));
+  if (route(/^\/admin\/users$/, 'GET')) {
+    requireAdmin(db, u);
+    return db.users.map((x: Row) => ({
+      ...x, active: isActive(x),
+      projects: db.memberships.filter((ms: Row) => ms.user_id === x.id).map((ms: Row) => ({ id: ms.project_id, name: db.projects.find((p: Row) => p.id === ms.project_id).name, role: ms.role })),
+    }));
+  }
+  if (route(/^\/users$/, 'POST')) {
+    requireAdmin(db, u);
+    const name = String(body.name ?? '').trim(), email = String(body.email ?? '').trim();
+    if (!name) fail('Enter a name');
+    if (!EMAIL_RE.test(email)) fail('Enter a valid email address');
+    if (db.users.some((x: Row) => x.email.toLowerCase() === email.toLowerCase())) fail('A user with this email already exists');
+    const user = { id: Math.max(0, ...db.users.map((x: Row) => x.id)) + 1, name, email, active: true };
+    db.users.push(user);
+    return save_(user);
+  }
+  if (route(/^\/users\/(\d+)\/(deactivate|activate)$/, 'POST')) {
+    requireAdmin(db, u);
+    const id = +m![1], deactivate = m![2] === 'deactivate';
+    const target = db.users.find((x: Row) => x.id === id) ?? fail('User not found');
+    if (deactivate) {
+      if (id === u) fail('You cannot deactivate your own account');
+      for (const ms of db.memberships.filter((x: Row) => x.user_id === id && x.role === 'Project Manager')) {
+        const others = db.memberships.some((x: Row) => x.project_id === ms.project_id && x.role === 'Project Manager' && x.user_id !== id
+          && isActive(db.users.find((usr: Row) => usr.id === x.user_id)));
+        if (!others) fail(`${db.projects.find((p: Row) => p.id === ms.project_id).name} would have no active Project Manager. Assign another one first`);
+      }
+    }
+    target.active = !deactivate;
+    return save_({ ...target });
+  }
   if (route(/^\/auth\/login$/, 'POST')) {
     const email = String(body.email ?? '').trim().toLowerCase();
     const user = db.users.find((candidate: Row) => candidate.email.toLowerCase() === email);
     if (!user || body.password !== DEMO_PASSWORD) fail('Invalid email or password');
+    if (!isActive(user)) fail('This account is deactivated. Ask a Project Manager to reactivate it');
     return { id: user.id };
   }
   if (route(/^\/me\/projects$/, 'GET'))
@@ -122,6 +164,7 @@ export async function request(path: string, uid: number | null, method: string, 
     const pid = +m![1]; auth(db, u, pid, 'manage');
     const userId = Number(body.user_id);
     if (!Number.isInteger(userId) || !db.users.some((user: Row) => user.id === userId)) fail('Choose a valid user');
+    if (!isActive(db.users.find((user: Row) => user.id === userId))) fail('This user is deactivated');
     if (!PERMS.view.includes(body.role)) fail('Choose a valid project role');
     if (db.memberships.some((membership: Row) => membership.project_id === pid && membership.user_id === userId)) fail('This user is already a project member');
     db.memberships.push({ project_id: pid, user_id: userId, role: body.role });
