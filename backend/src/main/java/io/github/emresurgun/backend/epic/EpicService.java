@@ -3,6 +3,7 @@ package io.github.emresurgun.backend.epic;
 import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.project.Project;
 import io.github.emresurgun.backend.project.ProjectRepository;
+import io.github.emresurgun.backend.requirement.RequirementRepository;
 import io.github.emresurgun.backend.sprint.Sprint;
 import io.github.emresurgun.backend.sprint.SprintRepository;
 import org.springframework.http.HttpStatus;
@@ -26,17 +27,20 @@ public class EpicService {
     private final SprintRepository sprintRepository;
     private final ProjectRepository projectRepository;
     private final ProjectAccessService projectAccessService;
+    private final RequirementRepository requirementRepository;
 
     public EpicService(
             EpicRepository epicRepository,
             SprintRepository sprintRepository,
             ProjectRepository projectRepository,
-            ProjectAccessService projectAccessService
+            ProjectAccessService projectAccessService,
+            RequirementRepository requirementRepository
     ) {
         this.epicRepository = epicRepository;
         this.sprintRepository = sprintRepository;
         this.projectRepository = projectRepository;
         this.projectAccessService = projectAccessService;
+        this.requirementRepository = requirementRepository;
     }
 
     @Transactional(readOnly = true)
@@ -81,6 +85,7 @@ public class EpicService {
     public void deleteEpic(Long epicId, String actingEmail) {
         Epic epic = getEpic(epicId);
         projectAccessService.requireManagerOrAdmin(epic.getSprint().getProject().getId(), actingEmail);
+        requirementRepository.deleteAllByEpic_Id(epicId);
         epicRepository.delete(epic);
     }
 

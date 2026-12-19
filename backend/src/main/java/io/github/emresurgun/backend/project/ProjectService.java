@@ -4,6 +4,7 @@ import io.github.emresurgun.backend.membership.ProjectMembership;
 import io.github.emresurgun.backend.epic.EpicRepository;
 import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.membership.ProjectMembershipRepository;
+import io.github.emresurgun.backend.requirement.RequirementRepository;
 import io.github.emresurgun.backend.sprint.SprintRepository;
 import io.github.emresurgun.backend.user.User;
 import io.github.emresurgun.backend.user.UserRepository;
@@ -32,6 +33,7 @@ public class ProjectService {
     private final ProjectAccessService projectAccessService;
     private final SprintRepository sprintRepository;
     private final EpicRepository epicRepository;
+    private final RequirementRepository requirementRepository;
 
     public ProjectService(
             ProjectRepository projectRepository,
@@ -39,7 +41,8 @@ public class ProjectService {
             UserRepository userRepository,
             ProjectAccessService projectAccessService,
             SprintRepository sprintRepository,
-            EpicRepository epicRepository
+            EpicRepository epicRepository,
+            RequirementRepository requirementRepository
     ) {
         this.projectRepository = projectRepository;
         this.membershipRepository = membershipRepository;
@@ -47,6 +50,7 @@ public class ProjectService {
         this.projectAccessService = projectAccessService;
         this.sprintRepository = sprintRepository;
         this.epicRepository = epicRepository;
+        this.requirementRepository = requirementRepository;
     }
 
     @Transactional
@@ -86,6 +90,7 @@ public class ProjectService {
         projectAccessService.requireManagerOrAdmin(projectId, actingEmail);
 
         // Remove child rows from the leaves upward to preserve the required project hierarchy.
+        requirementRepository.deleteAllByEpic_Sprint_Project_Id(projectId);
         epicRepository.deleteAllBySprint_Project_Id(projectId);
         membershipRepository.deleteAllByProject_Id(projectId);
         sprintRepository.deleteAllByProject_Id(projectId);

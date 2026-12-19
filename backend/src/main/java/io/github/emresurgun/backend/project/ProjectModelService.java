@@ -6,6 +6,8 @@ import io.github.emresurgun.backend.epic.EpicResponse;
 import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.membership.ProjectMemberResponse;
 import io.github.emresurgun.backend.membership.ProjectMembershipRepository;
+import io.github.emresurgun.backend.requirement.RequirementRepository;
+import io.github.emresurgun.backend.requirement.RequirementResponse;
 import io.github.emresurgun.backend.sprint.SprintRepository;
 import io.github.emresurgun.backend.sprint.SprintResponse;
 import org.springframework.http.HttpStatus;
@@ -26,6 +28,7 @@ public class ProjectModelService {
     private final SprintRepository sprintRepository;
     private final EpicRepository epicRepository;
     private final ProjectMembershipRepository membershipRepository;
+    private final RequirementRepository requirementRepository;
     private final ProjectAccessService projectAccessService;
 
     public ProjectModelService(
@@ -33,12 +36,14 @@ public class ProjectModelService {
             SprintRepository sprintRepository,
             EpicRepository epicRepository,
             ProjectMembershipRepository membershipRepository,
+            RequirementRepository requirementRepository,
             ProjectAccessService projectAccessService
     ) {
         this.projectRepository = projectRepository;
         this.sprintRepository = sprintRepository;
         this.epicRepository = epicRepository;
         this.membershipRepository = membershipRepository;
+        this.requirementRepository = requirementRepository;
         this.projectAccessService = projectAccessService;
     }
 
@@ -62,8 +67,20 @@ public class ProjectModelService {
                         membership.getUser().getId(), membership.getUser().getName(), membership.getRole()
                 ))
                 .toList();
+        List<RequirementResponse> requirements = requirementRepository
+                .findAllByEpic_Sprint_Project_IdOrderByCodeAsc(projectId).stream()
+                .map(requirement -> new RequirementResponse(
+                        requirement.getId(),
+                        requirement.getEpic().getId(),
+                        requirement.getCode(),
+                        requirement.getTitle(),
+                        requirement.getDescription(),
+                        requirement.getPriority(),
+                        requirement.getCriteria()
+                ))
+                .toList();
 
-        return new ProjectModelResponse(sprints, epics, List.of(), List.of(), List.of(), List.of(), List.of(), members);
+        return new ProjectModelResponse(sprints, epics, requirements, List.of(), List.of(), List.of(), List.of(), members);
     }
 
     private EpicResponse toEpicResponse(Epic epic) {
