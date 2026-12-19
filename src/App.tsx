@@ -148,7 +148,7 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           <nav className="flex gap-1 mx-auto">
             <NavLink to="/" end className={link}>Overview</NavLink><NavLink to="/tree" className={link}>Traceability Tree</NavLink>
-            <NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
+            <NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
           </nav>
           <span className="text-sm text-mute">Role: {role}</span>
           <button onClick={() => setUid(null)} title="Sign out" aria-label="Sign out" className="w-8 h-8 rounded-full bg-brand text-white text-xs font-semibold grid place-items-center">{me?.name.split(' ').map((x: string) => x[0]).join('')}</button>
@@ -362,11 +362,32 @@ function Sprints() {
   </Page>;
 }
 
+function Epics() {
+  const { model: m, d, can, act, uid, pid } = useApp();
+  const [sprint, setSprint] = useState(''); const [q, setQ] = useState('');
+  const rows = m.epics.filter((e: any) => (!sprint || (sprint === 'none' ? !e.sprint_id : e.sprint_id == sprint)) && `${e.code} ${e.title}`.toLowerCase().includes(q.toLowerCase()));
+  return <Page crumbs={[['Overview', '/'], ['Epics']]} title="Epics">
+    <div className="flex flex-wrap gap-2 mb-4">
+      <input aria-label="Search" placeholder="Search by ID or title" className="input w-64" value={q} onChange={e => setQ(e.target.value)} />
+      <select aria-label="Sprint" className="input w-auto" value={sprint} onChange={e => setSprint(e.target.value)}>
+        <option value="">All sprints</option><option value="none">Unassigned</option>{m.sprints.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+    {!rows.length ? <Empty>No epics match. {can('manage') ? 'Create one below.' : ''}</Empty> : <div className="grid md:grid-cols-2 gap-4 mb-8">{rows.map((e: any) => { const c = d.statEpic(e); const sp = by(m.sprints, e.sprint_id); return (
+      <Link key={e.id} to={`/e/${e.id}`} className="card p-4 hover:border-brand block">
+        <div className="flex justify-between gap-2 font-medium"><span>{e.code}: {e.title}</span>{sp && <Badge s={sp.status} />}</div>
+        <div className="text-xs text-mute mb-2">{sp ? sp.name : 'Unassigned'} · {d.reqsOf(e).length} requirements</div>
+        <p className="text-sm mb-3 line-clamp-2">{e.description}</p><Bar c={c} /><Counts c={c} /></Link>); })}</div>}
+    {can('manage') && <Section title="New epic"><Form label="Create epic" submit={(v: any) => act(() => api(`/projects/${pid}/epics`, uid, 'POST', v), 'Epic created')} fields={[
+      { name: 'title', label: 'Title', required: true },
+      { name: 'sprint_id', label: 'Sprint', type: 'select', defaultValue: '', options: [['', 'Unassigned'], ...m.sprints.map((x: any) => [x.id, x.name])] },
+      { name: 'description', label: 'Description', type: 'textarea' }]} /></Section>}
+  </Page>;
+}
+
 function EpicD() {
   const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid } = useApp();
   const e = by(m.epics, id); if (!e) return <NF />; const s = by(m.sprints, e.sprint_id); const c = d.statEpic(e);
-  return <Page crumbs={[['Overview', '/'], ['Traceability Tree', '/tree'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code]]} title={`${e.code}: ${e.title}`}
-    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${e.code}? Its ${d.reqsOf(e).length} requirements will be deleted and their test cases unlinked.`) && await act(() => api(`/epics/${e.id}`, uid, 'DELETE'), 'Epic deleted')) nav('/tree'); }}><Trash2 size={14} />Delete epic</button>}>
+  return <Page crumbs={[['Overview', '/'], ...(s ? [['Sprints', '/sprints'], [s.name, `/s/${s.id}`]] : [['Epics', '/epics']]), [e.code]]} title={`${e.code}: ${e.title}`}
+    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${e.code}? Its ${d.reqsOf(e).length} requirements will be deleted and their test cases unlinked.`) && await act(() => api(`/epics/${e.id}`, uid, 'DELETE'), 'Epic deleted')) nav('/epics'); }}><Trash2 size={14} />Delete epic</button>}>
     <Section title="Epic"><p className="text-sm mb-4">{e.description || 'No description.'}</p>
       <div className="grid grid-cols-3 gap-4 mb-4"><Meta k="Sprint" v={s ? <Link className="text-brand" to={`/s/${s.id}`}>{s.name}</Link> : 'Unassigned'} /><Meta k="Requirements" v={d.reqsOf(e).length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
       <Bar c={c} /><Counts c={c} /></Section>
@@ -492,7 +513,7 @@ function Gate() {
   if (!project || !model) return <Shell><div className="p-10 text-center text-mute">Loading project…</div></Shell>;
   return <Shell><Routes>
     <Route path="/" element={<Overview />} /><Route path="/tree" element={<Tree />} /><Route path="/requirements" element={<Requirements />} />
-    <Route path="/sprints" element={<Sprints />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} />
+    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} />
     <Route path="/s/:id" element={<SprintD />} /><Route path="/e/:id" element={<EpicD />} /><Route path="/r/:id" element={<ReqD />} />
     <Route path="/t/:id" element={<TcD />} /><Route path="/run/:id" element={<RunD />} /><Route path="*" element={<Navigate to="/" />} />
   </Routes></Shell>;
