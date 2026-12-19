@@ -45,6 +45,13 @@ public class User {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    // Admin grants elevated permissions; the system account is separately protected from deletion.
+    @Column(nullable = false)
+    private boolean admin;
+
+    @Column(name = "system_account", nullable = false)
+    private boolean systemAccount;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -53,9 +60,15 @@ public class User {
     }
 
     public User(String name, String email, String passwordHash) {
+        this(name, email, passwordHash, false, false);
+    }
+
+    public User(String name, String email, String passwordHash, boolean admin, boolean systemAccount) {
         this.name = name;
         this.email = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
         this.passwordHash = passwordHash;
+        this.admin = admin;
+        this.systemAccount = systemAccount;
     }
 
     @PrePersist
@@ -83,6 +96,21 @@ public class User {
 
     public boolean isEnabled() {
         return enabled;
+    }
+
+    public void deactivate() {
+        if (systemAccount) {
+            throw new IllegalStateException("The system account cannot be deactivated");
+        }
+        enabled = false;
+    }
+
+    public boolean isAdmin() {
+        return admin;
+    }
+
+    public boolean isSystemAccount() {
+        return systemAccount;
     }
 
     public Instant getCreatedAt() {

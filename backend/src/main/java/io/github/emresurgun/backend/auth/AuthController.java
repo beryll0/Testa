@@ -13,6 +13,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,6 +47,24 @@ public class AuthController {
     public CsrfToken csrfToken(CsrfToken csrfToken) {
         // Reading the token makes Spring Security generate it for the browser's login request.
         return csrfToken;
+    }
+
+    @GetMapping("/me")
+    public LoginResponse currentUser(Authentication authentication) {
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new AuthenticationServiceException("Authenticated user was not found"));
+
+        return new LoginResponse(user.getId());
+    }
+
+    @PostMapping("/logout")
+    public void logout(
+            Authentication authentication,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        // Invalidate the session and clear the current security context.
+        new SecurityContextLogoutHandler().logout(httpRequest, httpResponse, authentication);
     }
 
     @PostMapping("/login")
