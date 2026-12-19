@@ -10,6 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Implements user listing, account creation, password hashing, and protected account deactivation;
+ * called by UserController.
+ */
+
 @Service
 public class UserService {
 

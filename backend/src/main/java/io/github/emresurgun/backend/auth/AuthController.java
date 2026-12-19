@@ -25,6 +25,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
 
+/**
+ * Exposes CSRF, login, current-session, and logout endpoints; called by the frontend and delegates
+ * authentication to Spring Security.
+ */
+
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {

@@ -15,6 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Exposes REST endpoints for listing, creating, and deactivating accounts; called by the frontend and
+ * protected by Spring Security.
+ */
+
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserController {

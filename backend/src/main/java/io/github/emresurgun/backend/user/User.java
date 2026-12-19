@@ -20,6 +20,10 @@ import java.util.Locale;
         name = "users",
         uniqueConstraints = @UniqueConstraint(name = "uk_users_email", columnNames = "email")
 )
+/**
+ * Defines the persisted user account, including its admin and protected system-account flags; used by
+ * JPA, authentication, and user-management services.
+ */
 public class User {
 
     @Id

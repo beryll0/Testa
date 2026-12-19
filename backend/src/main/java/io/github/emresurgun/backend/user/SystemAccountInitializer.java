@@ -7,6 +7,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Creates the permanent admin system account on application startup when it does not exist; invoked by
+ * Spring Boot.
+ */
+
 @Component
 public class SystemAccountInitializer implements ApplicationRunner {
 

@@ -19,6 +19,11 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 
+/**
+ * Configures HTTP security, authentication, CSRF protection, BCrypt password encoding, and session
+ * persistence; used by Spring Security at startup.
+ */
+
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity

@@ -12,6 +12,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Loads accounts and their authorities from the database; called by Spring Security during username
+ * and password authentication.
+ */
+
 @Service
 public class DatabaseUserDetailsService implements UserDetailsService {
 
