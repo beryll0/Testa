@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useParams, useNa
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut } from 'lucide-react';
 import { FormEvent, useMemo, useState, ReactNode } from 'react';
 import AiInsights from './components/AiInsights';
+import TestCaseForm, { emptyDraft } from './components/TestCaseForm';
+import TestCases, { requirementOptions } from './pages/TestCases';
 import { Provider, useApp, api, resetDemoData, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
 import { DEMO_PASSWORD } from './mock';
 
@@ -148,7 +150,7 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           <nav className="flex gap-1 mx-auto">
             <NavLink to="/" end className={link}>Overview</NavLink><NavLink to="/tree" className={link}>Traceability Tree</NavLink>
-            <NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
+            <NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/test-cases" className={link}>Test Cases</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
           </nav>
           <span className="text-sm text-mute">Role: {role}</span>
           <button onClick={() => setUid(null)} title="Sign out" aria-label="Sign out" className="w-8 h-8 rounded-full bg-brand text-white text-xs font-semibold grid place-items-center">{me?.name.split(' ').map((x: string) => x[0]).join('')}</button>
@@ -415,10 +417,8 @@ function ReqD() {
         <span className="flex items-center gap-2"><Badge s={d.tcSt(t)} /><Link to={`/t/${t.id}`} className="btn btn-primary"><Play size={14} />Run test case</Link>{can('manage') && <button className="btn" onClick={() => act(() => api(`/test-cases/${t.id}/link`, uid, 'PUT', { requirement_id: null }), 'Test case unlinked')}>Unlink</button>}</span></div>)}
       {can('manage') && free.length > 0 && <div className="mt-3"><Form label="Link test case" submit={(v: any) => act(() => api(`/test-cases/${v.tc}/link`, uid, 'PUT', { requirement_id: r.id }), 'Test case linked')}
         fields={[{ name: 'tc', label: 'Unlinked test cases', type: 'select', options: free.map((t: any) => [t.id, `${t.code} ${t.title}`]) }]} /></div>}</Section>
-    {can('author') && <Section title="New test case"><Form label="Create test case" submit={(v: any) => act(() => api(`/projects/${pid}/test-cases`, uid, 'POST', {
-      ...v, requirement_id: r.id, steps: lines(v.steps).map(l => { const [a, x] = l.split('|'); return { action: a.trim(), expected: (x || '').trim() }; }) }), 'Test case created')}
-      fields={[{ name: 'title', label: 'Title', required: true }, { name: 'preconditions', label: 'Preconditions' }, { name: 'expected', label: 'Expected result', wide: true },
-        { name: 'steps', label: 'Steps — one per line: action | expected result', type: 'textarea', required: true }]} /></Section>}
+    {can('author') && <Section title="New test case"><TestCaseForm initial={emptyDraft(String(r.id))} submitLabel="Create test case" resetOnSuccess
+      onSubmit={(v: any) => act(() => api(`/projects/${pid}/test-cases`, uid, 'POST', { ...v, requirement_id: r.id }), 'Test case created')} /></Section>}
     {can('manage') && <Section title="Edit requirement"><Form key={r.title + r.criteria + r.description} label="Save changes" submit={(v: any) => act(() => api(`/requirements/${r.id}`, uid, 'PUT', v), 'Requirement saved')} fields={[
       { name: 'title', label: 'Title', defaultValue: r.title, required: true }, { name: 'priority', label: 'Priority', type: 'select', defaultValue: r.priority, options: ['High', 'Medium', 'Low'].map(x => [x, x]) },
       { name: 'description', label: 'Description', type: 'textarea', defaultValue: r.description }, { name: 'criteria', label: 'Acceptance criteria', type: 'textarea', defaultValue: r.criteria }]} /></Section>}
@@ -436,25 +436,21 @@ function TcD() {
     const results = Object.entries(dr).filter(([, v]: any) => v.status).map(([sid, v]: any) => ({ step_id: Number(sid), status: v.status, actual: v.actual }));
     if (await act(() => api(`/test-cases/${t.id}/execute`, uid, 'POST', { results, notes }), 'Test run completed')) { setRunning(false); setDr({}); setNotes(''); }
   };
-  return <Page crumbs={[['Overview', '/'], ...(r ? [['Requirements', '/requirements'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code, `/e/${e.id}`], [r.code, `/r/${r.id}`]] : [['Requirements', '/requirements']]), [t.code]]}
+  return <Page crumbs={[['Overview', '/'], ...(r ? [...(s ? [['Sprints', '/sprints'], [s.name, `/s/${s.id}`]] : [['Epics', '/epics']]), [e.code, `/e/${e.id}`], [r.code, `/r/${r.id}`]] : [['Test Cases', '/test-cases']]), [t.code]]}
     title={`${t.code}: ${t.title}`} badge={<Badge s={d.tcSt(t)} />}
     actions={<>
       {can('execute') && !running && <button className="btn btn-primary" onClick={() => setRunning(true)}><Play size={14} />Run test case</button>}
       {can('manage') && <button className="btn text-[#EF4444]" onClick={async () => {
-        if (confirm(`Delete ${t.code}? Its steps and test runs will be deleted.`) && await act(() => api(`/test-cases/${t.id}`, uid, 'DELETE'), 'Test case deleted')) nav(r ? `/r/${r.id}` : '/requirements');
+        if (confirm(`Delete ${t.code}? Its steps and test runs will be deleted.`) && await act(() => api(`/test-cases/${t.id}`, uid, 'DELETE'), 'Test case deleted')) nav(r ? `/r/${r.id}` : '/test-cases');
       }}><Trash2 size={14} />Delete test case</button>}
     </>}>
     <Section title="Details"><p className="text-sm mb-4">{t.description}</p><div className="grid grid-cols-3 gap-4">
       <Meta k="Linked requirement" v={r ? <Link className="text-brand" to={`/r/${r.id}`}>{r.code}: {r.title}</Link> : 'Not linked'} /><Meta k="Preconditions" v={t.preconditions || '—'} /><Meta k="Expected result" v={t.expected || '—'} /></div></Section>
-    {can('author') && <Section title="Edit test case"><Form key={`${t.title}${t.description}${t.preconditions}${t.expected}${steps.map((step: any) => `${step.action}|${step.expected}`).join('\n')}`} label="Save test case" submit={(v: any) => act(() => api(`/test-cases/${t.id}`, uid, 'PUT', {
-      ...v, steps: lines(v.steps).map(line => { const [action, ...expected] = line.split('|'); return { action: action.trim(), expected: expected.join('|').trim() }; })
-    }), 'Test case updated')} fields={[
-      { name: 'title', label: 'Title', required: true, defaultValue: t.title },
-      { name: 'description', label: 'Description', type: 'textarea', defaultValue: t.description },
-      { name: 'preconditions', label: 'Preconditions', type: 'textarea', defaultValue: t.preconditions },
-      { name: 'expected', label: 'Expected result', type: 'textarea', defaultValue: t.expected },
-      { name: 'steps', label: 'Steps — one per line: action | expected result', type: 'textarea', required: true, defaultValue: steps.map((step: any) => `${step.action} | ${step.expected || ''}`).join('\n') }
-    ]} /></Section>}
+    {can('manage') && <Section title="Linked requirement"><Form key={String(t.requirement_id)} label="Save link" submit={(v: any) => act(() => api(`/test-cases/${t.id}/link`, uid, 'PUT', { requirement_id: v.requirement_id ? Number(v.requirement_id) : null }), v.requirement_id ? 'Test case linked' : 'Test case unlinked')}
+      fields={[{ name: 'requirement_id', label: 'Requirement', type: 'select', defaultValue: t.requirement_id ?? '', options: [['', 'Not linked'], ...requirementOptions(m)] }]} /></Section>}
+    {can('author') && <Section title="Edit test case"><TestCaseForm key={`${t.title}${t.description}${t.preconditions}${t.expected}${steps.map((x: any) => `${x.action}|${x.expected}`).join('\n')}`}
+      initial={{ title: t.title, description: t.description, preconditions: t.preconditions, expected: t.expected, requirement_id: String(t.requirement_id ?? ''), steps: steps.map((x: any) => ({ action: x.action, expected: x.expected || '' })) }}
+      submitLabel="Save test case" onSubmit={(v: any) => act(() => api(`/test-cases/${t.id}`, uid, 'PUT', v), 'Test case updated')} /></Section>}
     <Section title={running ? 'Execute steps' : 'Steps'}>
       {steps.map((s: any) => running ? <div key={s.id} className="border border-line rounded-lg p-3 mb-2 text-sm">
         <div className="font-medium">Step {s.num}: {s.action}</div><div className="text-mute mb-2">Expected: {s.expected}</div>
@@ -513,7 +509,7 @@ function Gate() {
   if (!project || !model) return <Shell><div className="p-10 text-center text-mute">Loading project…</div></Shell>;
   return <Shell><Routes>
     <Route path="/" element={<Overview />} /><Route path="/tree" element={<Tree />} /><Route path="/requirements" element={<Requirements />} />
-    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} />
+    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<TestCases />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} />
     <Route path="/s/:id" element={<SprintD />} /><Route path="/e/:id" element={<EpicD />} /><Route path="/r/:id" element={<ReqD />} />
     <Route path="/t/:id" element={<TcD />} /><Route path="/run/:id" element={<RunD />} /><Route path="*" element={<Navigate to="/" />} />
   </Routes></Shell>;

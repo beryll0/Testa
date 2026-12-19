@@ -73,7 +73,7 @@ const auth = (db: Row, uid: number, pid: number, perm: string) => {
   if (!m) fail('You are not a member of this project');
   if (!PERMS[perm].includes(m.role)) fail(`${m.role} is not allowed to do this`);
 };
-const nextCode = (prefix: string, codes: string[]) => `${prefix}-${String(Math.max(0, ...codes.map(c => parseInt(c.split('-')[1]) || 0)) + 1).padStart(2, '0')}`;
+const nextCode = (prefix: string, codes: string[], width = 2) => `${prefix}-${String(Math.max(0, ...codes.map(c => parseInt(c.split('-')[1]) || 0)) + 1).padStart(width, '0')}`;
 const reqProject = (db: Row, id: number) => { const r = db.reqs.find((x: Row) => x.id === id) ?? fail('requirement not found'); return db.epics.find((e: Row) => e.id === r.epic_id).project_id; };
 const tcProject = (db: Row, id: number) => (db.tcs.find((x: Row) => x.id === id) ?? fail('test case not found')).project_id;
 const epicProject = (db: Row, id: number) => (db.epics.find((x: Row) => x.id === id) ?? fail('epic not found')).project_id;
@@ -208,7 +208,9 @@ export async function request(path: string, uid: number | null, method: string, 
     const pid = +m![1]; auth(db, u, pid, 'author');
     const steps = (body.steps || []).filter((s: Row) => s.action);
     if (!body.title || !steps.length) fail('A title and at least one step are required');
-    const t = { id: db.seq.tc++, project_id: pid, requirement_id: body.requirement_id || null, code: nextCode('TC', db.tcs.filter((x: Row) => x.project_id === pid).map((x: Row) => x.code)),
+    const reqId = body.requirement_id ? Number(body.requirement_id) : null;
+    if (reqId && reqProject(db, reqId) !== pid) fail('Requirement is in another project');
+    const t = { id: db.seq.tc++, project_id: pid, requirement_id: reqId, code: nextCode('TC', db.tcs.filter((x: Row) => x.project_id === pid).map((x: Row) => x.code), 3),
       title: body.title, description: body.description || '', preconditions: body.preconditions || '', expected: body.expected || '' };
     db.tcs.push(t); steps.forEach((s: Row, i: number) => db.steps.push({ id: db.seq.step++, test_case_id: t.id, num: i + 1, action: s.action, expected: s.expected || '', active: true }));
     return save_({ id: t.id });
@@ -225,8 +227,8 @@ export async function request(path: string, uid: number | null, method: string, 
   }
   if (route(/^\/test-cases\/(\d+)\/link$/, 'PUT')) {
     const id = +m![1]; const pid = tcProject(db, id); auth(db, u, pid, 'manage');
-    if (body.requirement_id && reqProject(db, body.requirement_id) !== pid) fail('Requirement is in another project');
-    db.tcs.find((t: Row) => t.id === id).requirement_id = body.requirement_id || null; return save_({ ok: true });
+    if (body.requirement_id && reqProject(db, Number(body.requirement_id)) !== pid) fail('Requirement is in another project');
+    db.tcs.find((t: Row) => t.id === id).requirement_id = body.requirement_id ? Number(body.requirement_id) : null; return save_({ ok: true });
   }
   if (route(/^\/test-cases\/(\d+)\/execute$/, 'POST')) {
     const id = +m![1]; auth(db, u, tcProject(db, id), 'execute');
