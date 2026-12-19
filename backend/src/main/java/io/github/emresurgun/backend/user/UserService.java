@@ -1,5 +1,7 @@
 package io.github.emresurgun.backend.user;
 
+import io.github.emresurgun.backend.membership.ProjectMembership;
+import io.github.emresurgun.backend.membership.ProjectMembershipRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,11 +20,19 @@ import java.util.Locale;
 @Service
 public class UserService {
 
+    private static final String PROJECT_MANAGER = "Project Manager";
+
     private final UserRepository userRepository;
+    private final ProjectMembershipRepository membershipRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(
+            UserRepository userRepository,
+            ProjectMembershipRepository membershipRepository,
+            PasswordEncoder passwordEncoder
+    ) {
         this.userRepository = userRepository;
+        this.membershipRepository = membershipRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -62,6 +72,19 @@ public class UserService {
         }
         if (user.getEmail().equalsIgnoreCase(actingEmail)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot delete your own account");
+        }
+
+        if (user.isEnabled()) {
+            for (ProjectMembership membership : membershipRepository.findAllByUser_IdAndRole(userId, PROJECT_MANAGER)) {
+                if (membershipRepository.countByProject_IdAndRoleAndUser_EnabledTrue(
+                        membership.getProject().getId(), PROJECT_MANAGER
+                ) <= 1) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Cannot deactivate the only Project Manager of a project"
+                    );
+                }
+            }
         }
 
         // Keep historical references intact while removing the account from active use.
