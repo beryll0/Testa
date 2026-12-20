@@ -1,0 +1,9 @@
+package dev.testa.demo.tester;
+
+import java.lang.annotation.*;
+
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+public @interface TestDescription {
+    String value();
+}
