@@ -1,7 +1,10 @@
 # Build the frontend assets that will be served by the Spring Boot application.
 FROM node:22-alpine AS frontend-build
 
-WORKDIR /workspace/frontend
+# Work under /build, not /workspace: VibeHub's Kaniko keeps its build context in /workspace and
+# does not snapshot that directory, so files created there were missing whenever a cached layer was
+# reused (npm run build then failed with ENOENT on package.json, exit status 254).
+WORKDIR /build/frontend
 
 COPY frontend/package.json /tmp/testa-frontend-package.json
 COPY frontend/package-lock.json /tmp/testa-frontend-package-lock.json
@@ -21,7 +24,7 @@ RUN tar -cf /tmp/frontend-dist.tar -C dist .
 # Package the frontend assets together with the backend application.
 FROM maven:3.9.15-eclipse-temurin-21-noble AS backend-build
 
-WORKDIR /workspace/backend
+WORKDIR /build/backend
 
 COPY backend/pom.xml /tmp/testa-pom-v2.xml
 
