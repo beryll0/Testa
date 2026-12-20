@@ -25,7 +25,7 @@ RUN mkdir -p src/main/resources/static \
 RUN ./mvnw -B package -DskipTests
 
 # Run the combined application as a non-root user.
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-noble
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl passwd \
