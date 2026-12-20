@@ -8,6 +8,7 @@ COPY frontend/src/ ./src/
 COPY frontend/public/ ./public/
 COPY frontend/postcss.config.js frontend/tailwind.config.js frontend/tsconfig.json frontend/vite.config.ts ./
 RUN npm run build
+RUN tar -cf /tmp/frontend-dist.tar -C dist .
 
 # Package the frontend assets together with the backend application.
 FROM eclipse-temurin:21-jdk AS backend-build
@@ -16,7 +17,10 @@ COPY backend/.mvn/ .mvn/
 COPY backend/mvnw backend/pom.xml ./
 RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
 COPY backend/src/ src/
-COPY --from=frontend-build /workspace/frontend/dist/ src/main/resources/static/
+COPY --from=frontend-build /tmp/frontend-dist.tar /tmp/frontend-dist.tar
+RUN mkdir -p src/main/resources/static \
+    && tar -xf /tmp/frontend-dist.tar -C src/main/resources/static \
+    && rm /tmp/frontend-dist.tar
 RUN ./mvnw -B package -DskipTests
 
 # Run the combined application as a non-root user.
