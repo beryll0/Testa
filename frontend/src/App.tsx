@@ -8,8 +8,7 @@ import TestScenarios from './pages/TestScenarios';
 import TestRuns, { TestRunDetail } from './pages/TestRuns';
 import { requirementOptions } from './pages/TestCases';
 import Users from './pages/Users';
-import { Provider, useApp, api, resetDemoData, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
-import { DEMO_PASSWORD } from './mock';
+import { Provider, useApp, api, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
 
 const by = (a: any[], id: any) => a.find(x => x.id == id);
 const NF = () => <Page crumbs={[['Overview', '/']]} title="Not found"><Empty>This item no longer exists. <Link className="text-brand" to="/">Back to overview</Link></Empty></Page>;
@@ -17,7 +16,7 @@ const dates = (s: any) => `${s.start_date} → ${s.end_date}`;
 const lines = (t: string) => (t || '').split('\n').filter(Boolean);
 
 function Login() {
-  const { users, setUid, fatal } = useApp();
+  const { setUid, fatal } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -96,27 +95,7 @@ function Login() {
             </button>
           </form>
 
-          <div className="my-7 flex items-center gap-3">
-            <span className="h-px flex-1 bg-line" /><span className="text-xs font-medium uppercase tracking-wider text-slate-400">Demo access</span><span className="h-px flex-1 bg-line" />
-          </div>
-          <div className="rounded-xl border border-line bg-white p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-slate-700">Try a mock account</p>
-              <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-600">{DEMO_PASSWORD}</span>
-            </div>
-            <div className="space-y-1">
-              {users.filter((user: any) => user.active !== false).map((user: any) => (
-                <button key={user.id} type="button" onClick={() => { setEmail(user.email); setPassword(DEMO_PASSWORD); setError(''); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-mint text-xs font-semibold text-brand">{user.name.split(' ').map((part: string) => part[0]).join('')}</span>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-700">{user.name}</span><span className="block truncate text-xs text-mute">{user.email}</span></span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="mt-6 flex items-center justify-between text-xs text-mute">
-            <span>Sign in with your Testa account.</span>
-            <button onClick={resetDemoData} className="hover:text-brand">Reset demo data</button>
-          </div>
+          <p className="mt-6 text-center text-xs text-mute">Use the local demo account listed in the project setup instructions.</p>
         </div>
       </section>
     </main>
