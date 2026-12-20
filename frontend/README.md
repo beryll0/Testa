@@ -1,22 +1,20 @@
-# Testa — frontend
+# Testa frontend
 
-React + TypeScript + Vite + Tailwind. Data is mocked in `src/mock.ts` and persisted to localStorage
-(same routes, role checks and derived statuses a real API would have). To connect a backend later, replace the body of `api()` in `src/lib.tsx` with `fetch`.
+The frontend connects to the Spring Boot backend. For local development, use the repository setup instructions in the root [README](../README.md).
 
-    npm install && npm run dev        # http://localhost:5173
-    npm run build                     # production build in dist/
-    docker build -t testa-frontend . && docker run -p 3000:80 testa-frontend
+To run Vite with the backend and PostgreSQL containers:
 
-Demo accounts can sign in with their email and the shared mock password `password123`:
+```sh
+docker compose up --build postgres backend
+cd frontend
+npm install
+npm run dev
+```
 
-- Alex Morgan — `alex@testa.dev` (Project Manager on CloudCommerce)
-- Dana Lee — `dana@testa.dev` (Developer)
-- Sam Rivera — `sam@testa.dev` (QA Analyst)
+Open <http://localhost:5173>. Vite proxies API calls to the backend at `http://localhost:8080`.
 
-The login screen can prefill any mock account. Authentication is local demo behavior, not production security. "Reset demo data" on the login screen restores the seed.
+To build the static frontend image as part of the full application:
 
-## Editing
-Project Managers can edit the project (Project page), add and remove members, edit sprints, epics and requirements, and delete epics and requirements (with confirmation). A project must keep at least one Project Manager. Other roles don't see these controls and the mock API rejects the calls.
-
-## AI insights
-The Overview shows a Project insights panel. No model is connected: it runs on a rule-based preview. To connect a model see `docs/AI_INTEGRATION.md`.
+```sh
+docker compose up --build
+```

@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { config } from './config';
-import { resetDb } from './mock';
 
 const CAN: Record<string, string[]> = {
   manage: ['Project Manager'], execute: ['Project Manager', 'Developer', 'QA Analyst'], author: ['Project Manager', 'QA Analyst'],
@@ -75,7 +74,6 @@ export function derive(m: any) {
 }
 
 const Ctx = createContext<any>(null);
-export const resetDemoData = () => { resetDb(); localStorage.removeItem('testa.uid'); location.reload(); };
 export const useApp = () => useContext(Ctx);
 
 export function Provider({ children }: { children: ReactNode }) {
