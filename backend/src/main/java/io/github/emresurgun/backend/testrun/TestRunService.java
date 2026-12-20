@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -51,7 +52,7 @@ public class TestRunService {
         this.tester = tester;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public TestRunResponse create(Long projectId, CreateTestRunRequest request, String email) {
         User user = access.requireExecutorOrAdmin(projectId, email);
         if (request == null) {
@@ -115,7 +116,8 @@ public class TestRunService {
         TestRun run = runs.save(new TestRun(project, scenario, requirement, user));
         selected.forEach(test -> items.save(new TestRunItem(run, test)));
         try {
-            var accepted = tester.startExecution("testa-run-" + run.getId(), selected.stream().map(UnitTest::getJunitId).toList());
+            var accepted = tester.startExecution("testa-run-" + run.getId() + "-" + UUID.randomUUID(),
+                    selected.stream().map(UnitTest::getJunitId).toList());
             run.accepted(accepted.executionId(), normalizeStatus(accepted.status()), catalog.revision());
         } catch (ResponseStatusException exception) {
             run.failToStart(exception.getReason());
