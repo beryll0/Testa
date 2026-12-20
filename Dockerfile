@@ -19,6 +19,7 @@ WORKDIR /workspace/backend
 COPY backend/pom.xml ./
 RUN mvn -B dependency:go-offline
 COPY backend/src/ src/
+RUN pwd && ls -la && ls -la pom.xml
 COPY --from=frontend-build /tmp/frontend-dist.tar /tmp/frontend-dist.tar
 RUN mkdir -p src/main/resources/static \
     && tar -xf /tmp/frontend-dist.tar -C src/main/resources/static \
