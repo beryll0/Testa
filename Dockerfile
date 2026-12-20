@@ -18,16 +18,16 @@ COPY frontend/postcss.config.js frontend/tailwind.config.js frontend/tsconfig.js
 RUN npm run build
 RUN tar -cf /tmp/frontend-dist.tar -C dist .
 
-
 # Package the frontend assets together with the backend application.
 FROM maven:3.9.15-eclipse-temurin-21-noble AS backend-build
 
 WORKDIR /workspace/backend
 
 COPY backend/pom.xml /tmp/testa-pom-v2.xml
+
 RUN cp /tmp/testa-pom-v2.xml ./pom.xml \
     && ls -la pom.xml \
-    && mvn -B dependency:go-offline
+    && mvn -f ./pom.xml -B dependency:go-offline
 
 COPY backend/src/ src/
 
@@ -37,9 +37,9 @@ RUN mkdir -p src/main/resources/static \
     && tar -xf /tmp/frontend-dist.tar -C src/main/resources/static \
     && rm /tmp/frontend-dist.tar
 
-RUN mvn -B package -DskipTests \
+RUN ls -la pom.xml \
+    && mvn -f ./pom.xml -B package -DskipTests \
     && cp target/backend-0.0.1-SNAPSHOT.jar /tmp/testa.jar
-
 
 # Run the combined application as a non-root user.
 FROM eclipse-temurin:21-jre-noble
