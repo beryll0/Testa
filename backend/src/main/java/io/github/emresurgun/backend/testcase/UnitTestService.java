@@ -3,6 +3,9 @@ package io.github.emresurgun.backend.testcase;
 import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.project.Project;
 import io.github.emresurgun.backend.project.ProjectRepository;
+import io.github.emresurgun.backend.runner.TesterCatalogTest;
+import io.github.emresurgun.backend.runner.TesterClient;
+import io.github.emresurgun.backend.testrun.TestRunItemRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,11 +18,16 @@ public class UnitTestService {
     private final UnitTestRepository unitTests;
     private final ProjectRepository projects;
     private final ProjectAccessService access;
+    private final TesterClient testerClient;
+    private final TestRunItemRepository runItems;
 
-    public UnitTestService(UnitTestRepository unitTests, ProjectRepository projects, ProjectAccessService access) {
+    public UnitTestService(UnitTestRepository unitTests, ProjectRepository projects, ProjectAccessService access,
+                           TesterClient testerClient, TestRunItemRepository runItems) {
         this.unitTests = unitTests;
         this.projects = projects;
         this.access = access;
+        this.testerClient = testerClient;
+        this.runItems = runItems;
     }
 
     @Transactional(readOnly = true)
@@ -32,6 +40,7 @@ public class UnitTestService {
     public UnitTestResponse create(Long projectId, CreateUnitTestRequest request, String email) {
         access.requireAuthorOrAdmin(projectId, email);
         String junitId = request.junitId().trim();
+        requireCatalogTest(junitId);
         if (unitTests.existsByProject_IdAndJunitId(projectId, junitId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This JUnit method is already registered in the project");
         }
@@ -54,6 +63,7 @@ public class UnitTestService {
         Long projectId = test.getProject().getId();
         access.requireAuthorOrAdmin(projectId, email);
         String junitId = request.junitId().trim();
+        requireCatalogTest(junitId);
         if (unitTests.existsByProject_IdAndJunitIdAndIdNot(projectId, junitId, id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This JUnit method is already registered in the project");
         }
@@ -68,11 +78,23 @@ public class UnitTestService {
         if (test.getScenario() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Remove this unit test from its scenario before deleting it");
         }
+        if (runItems.existsByUnitTest_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A unit test with execution history cannot be deleted");
+        }
         unitTests.delete(test);
     }
 
     private UnitTest getTest(Long id) {
         return unitTests.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unit test not found"));
+    }
+
+    private void requireCatalogTest(String junitId) {
+        boolean exists = testerClient.getCatalog().tests().stream()
+                .map(TesterCatalogTest::testId)
+                .anyMatch(junitId::equals);
+        if (!exists) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a test published by the demo runner");
+        }
     }
 
     private static String clean(String value) { return value == null ? "" : value.trim(); }

@@ -37,6 +37,13 @@ export default function TestScenarios() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not create the scenario.'); }
   };
 
+  const run = async (scenarioId: number) => {
+    try {
+      const result = await api(`/projects/${pid}/test-runs`, uid, 'POST', { scenario_id: scenarioId });
+      toast('Scenario execution queued'); location.href = `/run/${result.id}`;
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not start the scenario.', true); }
+  };
+
   return <Page crumbs={[["Overview", "/"], ['Test Scenarios']]} title="Test Scenarios"
     actions={can('author') && !creating && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={14} />Create scenario</button>}>
     {creating && <section className="card mb-6 p-5">
@@ -64,7 +71,9 @@ export default function TestScenarios() {
     {scenarios === null ? <Empty>Loading scenarios…</Empty> : loadError ? <Empty>{loadError}</Empty> : !scenarios.length ? <Empty>No test scenarios in this project yet.</Empty> : <div className="space-y-4">
       {scenarios.map(scenario => <article id={String(scenario.id)} key={scenario.id} className="card scroll-mt-20 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-semibold">{scenario.title}</h2><p className="mt-1 text-sm text-mute">{scenario.description || 'No description provided.'}</p></div>
-          <span className="rounded-full bg-mint px-2.5 py-1 text-xs font-medium text-brand">{scenario.unitTests.length} unit test{scenario.unitTests.length === 1 ? '' : 's'}</span></div>
+          <div className="flex items-center gap-2"><span className="rounded-full bg-mint px-2.5 py-1 text-xs font-medium text-brand">{scenario.unitTests.length} unit test{scenario.unitTests.length === 1 ? '' : 's'}</span>
+          {can('execute') && <button className="btn btn-primary" disabled={!scenario.unitTests.length} onClick={() => run(scenario.id)}>Run scenario</button>}</div>
+        </div>
         <p className="mt-3 text-sm"><span className="text-mute">Requirement:</span>{' '}<Link to={`/r/${scenario.requirementId}`} className="font-medium text-brand hover:underline">{scenario.requirementCode}: {scenario.requirementTitle}</Link></p>
         <div className="mt-3 flex flex-wrap gap-2">{scenario.unitTests.map(test => <Link key={test.id} to={`/unit-tests/${test.id}`} className="rounded-md border border-line bg-slate-50 px-2.5 py-1.5 text-xs hover:border-brand hover:text-brand">{test.title}</Link>)}</div>
       </article>)}

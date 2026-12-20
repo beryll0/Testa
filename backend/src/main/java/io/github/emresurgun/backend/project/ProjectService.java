@@ -7,6 +7,7 @@ import io.github.emresurgun.backend.membership.ProjectMembershipRepository;
 import io.github.emresurgun.backend.requirement.RequirementRepository;
 import io.github.emresurgun.backend.testcase.TestScenarioRepository;
 import io.github.emresurgun.backend.testcase.UnitTestRepository;
+import io.github.emresurgun.backend.testrun.TestRunRepository;
 import io.github.emresurgun.backend.sprint.SprintRepository;
 import io.github.emresurgun.backend.user.User;
 import io.github.emresurgun.backend.user.UserRepository;
@@ -38,6 +39,7 @@ public class ProjectService {
     private final RequirementRepository requirementRepository;
     private final TestScenarioRepository testScenarioRepository;
     private final UnitTestRepository unitTestRepository;
+    private final TestRunRepository testRunRepository;
 
     public ProjectService(
             ProjectRepository projectRepository,
@@ -48,7 +50,8 @@ public class ProjectService {
             EpicRepository epicRepository,
             RequirementRepository requirementRepository,
             TestScenarioRepository testScenarioRepository,
-            UnitTestRepository unitTestRepository
+            UnitTestRepository unitTestRepository,
+            TestRunRepository testRunRepository
     ) {
         this.projectRepository = projectRepository;
         this.membershipRepository = membershipRepository;
@@ -59,6 +62,7 @@ public class ProjectService {
         this.requirementRepository = requirementRepository;
         this.testScenarioRepository = testScenarioRepository;
         this.unitTestRepository = unitTestRepository;
+        this.testRunRepository = testRunRepository;
     }
 
     @Transactional
@@ -96,6 +100,9 @@ public class ProjectService {
     public void deleteProject(Long projectId, String actingEmail) {
         Project project = getProject(projectId);
         projectAccessService.requireManagerOrAdmin(projectId, actingEmail);
+        if (testRunRepository.existsByProject_Id(projectId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This project has test-run history and cannot be deleted; archive it to preserve the results");
+        }
 
         // Remove child rows from the leaves upward to preserve the required project hierarchy.
         unitTestRepository.detachAllFromProjectScenarios(projectId);

@@ -60,6 +60,21 @@ public class ProjectAccessService {
         return user;
     }
 
+    /** Allows project members with an execution role to request automated test runs. */
+    public User requireExecutorOrAdmin(Long projectId, String email) {
+        User user = getActiveUser(email);
+        if (user.isAdmin()) {
+            return user;
+        }
+        ProjectMembership membership = membershipRepository.findByProject_IdAndUser_Id(projectId, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a member of this project"));
+        if (!"Project Manager".equals(membership.getRole()) && !"Developer".equals(membership.getRole())
+                && !"QA Analyst".equals(membership.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not allowed to run tests in this project");
+        }
+        return user;
+    }
+
     private User getActiveUser(String email) {
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         return userRepository.findByEmail(normalizedEmail)

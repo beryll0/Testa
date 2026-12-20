@@ -5,6 +5,7 @@ import AiInsights from './components/AiInsights';
 import TestCaseForm from './components/TestCaseForm';
 import UnitTests, { UnitTestDetail } from './pages/UnitTests';
 import TestScenarios from './pages/TestScenarios';
+import TestRuns, { TestRunDetail } from './pages/TestRuns';
 import { requirementOptions } from './pages/TestCases';
 import Users from './pages/Users';
 import { Provider, useApp, api, resetDemoData, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
@@ -410,15 +411,22 @@ function EpicD() {
 }
 
 function ReqD() {
-  const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid, pid } = useApp();
+  const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid, pid, toast } = useApp();
   const [scenarios, setScenarios] = useState<any[]>([]);
   useEffect(() => {
     api(`/projects/${pid}/test-scenarios`, uid).then((items: any[]) => setScenarios(items.filter(item => item.requirementId === Number(id)))).catch(() => setScenarios([]));
   }, [id, pid, uid]);
   const r = by(m.reqs, id); if (!r) return <NF />;
   const e = by(m.epics, r.epic_id); const s = by(m.sprints, e.sprint_id);
+  const testCount = scenarios.reduce((total, scenario) => total + scenario.unitTests.length, 0);
+  const runRequirement = async () => {
+    try {
+      const run = await api(`/projects/${pid}/test-runs`, uid, 'POST', { requirement_id: r.id });
+      toast('Requirement test run queued'); nav(`/run/${run.id}`);
+    } catch (error) { toast(error instanceof Error ? error.message : 'Could not start the requirement tests.', true); }
+  };
   return <Page crumbs={[['Overview', '/'], ['Requirements', '/requirements'], ...(s ? [[s.name, `/s/${s.id}`]] : []), [e.code, `/e/${e.id}`], [r.code]]} title={`${r.code}: ${r.title}`} badge={<Badge s={d.reqSt(r)} />}
-    actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${r.code}? Its scenarios will be deleted and registered unit tests will become unassigned.`) && await act(() => api(`/requirements/${r.id}`, uid, 'DELETE'), 'Requirement deleted')) nav('/requirements'); }}><Trash2 size={14} />Delete requirement</button>}>
+    actions={<div className="flex gap-2">{can('execute') && <button className="btn btn-primary" disabled={!testCount} onClick={runRequirement}><Play size={14} />Run all tests</button>}{can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${r.code}? Its scenarios will be deleted and registered unit tests will become unassigned.`) && await act(() => api(`/requirements/${r.id}`, uid, 'DELETE'), 'Requirement deleted')) nav('/requirements'); }}><Trash2 size={14} />Delete requirement</button>}</div>}>
     <Section title="Details"><p className="text-sm mb-4">{r.description || 'No description.'}</p>
       <div className="grid grid-cols-4 gap-4"><Meta k="Priority" v={r.priority} /><Meta k="Epic" v={<Link className="text-brand" to={`/e/${e.id}`}>{e.code}: {e.title}</Link>} /><Meta k="Sprint" v={s?.name ?? '—'} /><Meta k="Status" v={<Badge s={d.reqSt(r)} />} /></div></Section>
     <Section title="Acceptance criteria">{lines(r.criteria).length ? <ul className="list-disc pl-5 text-sm space-y-1">{lines(r.criteria).map((l, i) => <li key={i}>{l}</li>)}</ul> : <p className="text-sm text-mute">None recorded.</p>}</Section>
@@ -520,9 +528,9 @@ function Gate() {
   if (!project || !model) return <Shell><div className="p-10 text-center text-mute">Loading project…</div></Shell>;
   return <Shell><Routes>
     <Route path="/" element={<Overview />} /><Route path="/tree" element={<Tree />} /><Route path="/requirements" element={<Requirements />} />
-    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<UnitTests />} /><Route path="/unit-tests/:id" element={<UnitTestDetail />} /><Route path="/test-scenarios" element={<TestScenarios />} /><Route path="/runs" element={<Runs />} /><Route path="/project" element={<ProjectD />} /><Route path="/users" element={<Users />} />
+    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<UnitTests />} /><Route path="/unit-tests/:id" element={<UnitTestDetail />} /><Route path="/test-scenarios" element={<TestScenarios />} /><Route path="/runs" element={<TestRuns />} /><Route path="/project" element={<ProjectD />} /><Route path="/users" element={<Users />} />
     <Route path="/s/:id" element={<SprintD />} /><Route path="/e/:id" element={<EpicD />} /><Route path="/r/:id" element={<ReqD />} />
-    <Route path="/t/:id" element={<TcD />} /><Route path="/run/:id" element={<RunD />} /><Route path="*" element={<Navigate to="/" />} />
+    <Route path="/t/:id" element={<TcD />} /><Route path="/run/:id" element={<TestRunDetail />} /><Route path="*" element={<Navigate to="/" />} />
   </Routes></Shell>;
 }
 export default function App() { return <BrowserRouter><Provider><Gate /></Provider></BrowserRouter>; }
