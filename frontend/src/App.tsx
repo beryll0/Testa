@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useParams, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut, Users as UsersIcon } from 'lucide-react';
-import { FormEvent, useEffect, useMemo, useState, ReactNode } from 'react';
+import { ArrowRight, ChevronDown, Eye, EyeOff, KeyRound, LockKeyhole, Mail, Minus, Play, Plus, Trash2, Workflow, ZoomIn, ZoomOut, LogOut, Users as UsersIcon } from 'lucide-react';
+import { FormEvent, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import AiInsights from './components/AiInsights';
 import TestCaseForm from './components/TestCaseForm';
 import UnitTests, { UnitTestDetail } from './pages/UnitTests';
@@ -8,6 +8,7 @@ import TestScenarios from './pages/TestScenarios';
 import TestRuns, { TestRunDetail } from './pages/TestRuns';
 import { requirementOptions } from './pages/TestCases';
 import Users from './pages/Users';
+import ChangePassword from './pages/ChangePassword';
 import { Provider, useApp, api, PROJECT_STATUS, Logo, Badge, Bar, Counts, Page, Form, Empty, pct } from './lib';
 
 const by = (a: any[], id: any) => a.find(x => x.id == id);
@@ -102,6 +103,45 @@ function Login() {
   );
 }
 
+/** Avatar dropdown in the header: shows who is signed in and offers Change password and Log out. */
+function UserMenu({ name, email, role, onLogout }: { name: string; email: string; role: string; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const nav = useNavigate();
+  const initials = (name || '?').split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
+
+  // Close on an outside click or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: MouseEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
+
+  const item = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50';
+  return (
+    <div ref={box} className="relative">
+      <button aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-slate-100">
+        <span className="w-8 h-8 rounded-full bg-brand text-white text-xs font-semibold grid place-items-center">{initials}</span>
+        <ChevronDown size={14} className={`text-mute transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div role="menu" className="absolute right-0 top-11 z-50 w-64 card p-2 shadow-lg">
+        <div className="px-3 pb-2 pt-1">
+          <p className="truncate text-sm font-semibold text-ink">{name}</p>
+          <p className="truncate text-xs text-mute">{email}</p>
+          <p className="mt-0.5 text-xs text-mute">{role}</p>
+        </div>
+        <div className="border-t border-line pt-1">
+          <button role="menuitem" className={item} onClick={() => { setOpen(false); nav('/account/password'); }}><KeyRound size={15} className="text-mute" />Change password</button>
+          <button role="menuitem" className={`${item} text-red-600`} onClick={() => { setOpen(false); nav('/'); onLogout(); }}><LogOut size={15} />Log out</button>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const { projects, pid, setPid, project, role, logout, users, uid, act, isAdmin } = useApp();
   const [projectMenu, setProjectMenu] = useState(false);
@@ -137,7 +177,7 @@ function Shell({ children }: { children: ReactNode }) {
           </nav>
           {isAdmin && <NavLink to="/users" aria-label="Users" title="Manage users" className={({ isActive }: any) => `grid h-8 w-8 shrink-0 place-items-center rounded-full ${isActive ? 'bg-mint text-brand' : 'text-mute hover:bg-slate-100 hover:text-ink'}`}><UsersIcon size={16} /></NavLink>}
           <span className="whitespace-nowrap text-sm text-mute">Role: {role}</span>
-          <button onClick={logout} title="Sign out" aria-label="Sign out" className="w-8 h-8 rounded-full bg-brand text-white text-xs font-semibold grid place-items-center">{me?.name.split(' ').map((x: string) => x[0]).join('')}</button>
+          <UserMenu name={me?.name ?? ''} email={me?.email ?? ''} role={role} onLogout={logout} />
         </div>
       </header>
       {children}
@@ -507,7 +547,7 @@ function Gate() {
   if (!project || !model) return <Shell><div className="p-10 text-center text-mute">Loading project…</div></Shell>;
   return <Shell><Routes>
     <Route path="/" element={<Overview />} /><Route path="/tree" element={<Tree />} /><Route path="/requirements" element={<Requirements />} />
-    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<UnitTests />} /><Route path="/unit-tests/:id" element={<UnitTestDetail />} /><Route path="/test-scenarios" element={<TestScenarios />} /><Route path="/runs" element={<TestRuns />} /><Route path="/project" element={<ProjectD />} /><Route path="/users" element={<Users />} />
+    <Route path="/sprints" element={<Sprints />} /><Route path="/epics" element={<Epics />} /><Route path="/test-cases" element={<UnitTests />} /><Route path="/unit-tests/:id" element={<UnitTestDetail />} /><Route path="/test-scenarios" element={<TestScenarios />} /><Route path="/runs" element={<TestRuns />} /><Route path="/project" element={<ProjectD />} /><Route path="/users" element={<Users />} /><Route path="/account/password" element={<ChangePassword />} />
     <Route path="/s/:id" element={<SprintD />} /><Route path="/e/:id" element={<EpicD />} /><Route path="/r/:id" element={<ReqD />} />
     <Route path="/t/:id" element={<TcD />} /><Route path="/run/:id" element={<TestRunDetail />} /><Route path="*" element={<Navigate to="/" />} />
   </Routes></Shell>;

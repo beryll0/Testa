@@ -35,7 +35,7 @@ export async function api(path: string, _uid: number | null, method = 'GET', bod
   if (raw) { try { payload = JSON.parse(raw); } catch { payload = raw; } }
   if (!response.ok) {
     if (response.status === 403) csrfToken = null;
-    throw new Error(payload?.message || payload?.error || `Backend request failed (${response.status})`);
+    throw Object.assign(new Error(payload?.message || payload?.error || `Backend request failed (${response.status})`), { status: response.status });
   }
   if (path === '/auth/logout') csrfToken = null;
   return payload;
