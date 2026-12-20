@@ -22,7 +22,8 @@ COPY --from=frontend-build /tmp/frontend-dist.tar /tmp/frontend-dist.tar
 RUN mkdir -p src/main/resources/static \
     && tar -xf /tmp/frontend-dist.tar -C src/main/resources/static \
     && rm /tmp/frontend-dist.tar
-RUN ./mvnw -B package -DskipTests
+RUN ./mvnw -B package -DskipTests \
+    && cp target/backend-0.0.1-SNAPSHOT.jar /tmp/testa.jar
 
 # Run the combined application as a non-root user.
 FROM eclipse-temurin:21-jre-noble
@@ -32,7 +33,7 @@ RUN apt-get update \
     && groupadd --system --gid 10001 testa \
     && useradd --system --uid 10001 --gid testa --no-create-home --shell /usr/sbin/nologin testa \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=backend-build /workspace/backend/target/backend-0.0.1-SNAPSHOT.jar /app/testa.jar
+COPY --from=backend-build /tmp/testa.jar /app/testa.jar
 EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=3s --start-period=35s --retries=12 \
     CMD curl --fail --silent http://localhost:8080/api/v1/auth/csrf || exit 1
