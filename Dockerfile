@@ -2,8 +2,9 @@
 FROM node:22-alpine AS frontend-build
 WORKDIR /workspace/frontend
 COPY frontend/package.json ./package.json
-COPY frontend/package-lock.json ./package-lock.json
-RUN npm ci --include=dev
+COPY frontend/package-lock.json /tmp/testa-frontend-package-lock.json
+RUN cp /tmp/testa-frontend-package-lock.json ./package-lock.json \
+    && npm ci --include=dev
 COPY frontend/index.html ./index.html
 COPY frontend/src/ ./src/
 COPY frontend/public/ ./public/
