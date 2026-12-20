@@ -24,8 +24,8 @@ FROM maven:3.9.15-eclipse-temurin-21-noble AS backend-build
 
 WORKDIR /workspace/backend
 
-COPY backend/pom.xml /tmp/testa-pom.xml
-RUN cp /tmp/testa-pom.xml ./pom.xml \
+COPY backend/pom.xml /tmp/testa-pom-v2.xml
+RUN cp /tmp/testa-pom-v2.xml ./pom.xml \
     && ls -la pom.xml \
     && mvn -B dependency:go-offline
 
