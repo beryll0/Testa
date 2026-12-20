@@ -3,6 +3,7 @@ FROM node:22-alpine AS frontend-build
 WORKDIR /workspace/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
+COPY frontend/package.json ./package.json
 COPY frontend/index.html ./index.html
 COPY frontend/src/ ./src/
 COPY frontend/public/ ./public/
