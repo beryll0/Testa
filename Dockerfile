@@ -12,17 +12,16 @@ RUN npm run build
 RUN tar -cf /tmp/frontend-dist.tar -C dist .
 
 # Package the frontend assets together with the backend application.
-FROM eclipse-temurin:21-jdk AS backend-build
+FROM maven:3.9.15-eclipse-temurin-21-noble AS backend-build
 WORKDIR /workspace/backend
-COPY backend/.mvn/ .mvn/
-COPY backend/mvnw backend/pom.xml ./
-RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
+COPY backend/pom.xml ./
+RUN mvn -B dependency:go-offline
 COPY backend/src/ src/
 COPY --from=frontend-build /tmp/frontend-dist.tar /tmp/frontend-dist.tar
 RUN mkdir -p src/main/resources/static \
     && tar -xf /tmp/frontend-dist.tar -C src/main/resources/static \
     && rm /tmp/frontend-dist.tar
-RUN ./mvnw -B package -DskipTests \
+RUN mvn -B package -DskipTests \
     && cp target/backend-0.0.1-SNAPSHOT.jar /tmp/testa.jar
 
 # Run the combined application as a non-root user.
