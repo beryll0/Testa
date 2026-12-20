@@ -1,5 +1,10 @@
-node_modules
-dist
 .git
+.idea
 *.log
+.env
+.env.*
 Testa/
+**/node_modules
+**/dist
+**/target
+**/.DS_Store

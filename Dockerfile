@@ -1,0 +1,32 @@
+# Build the frontend assets that will be served by the Spring Boot application.
+FROM node:22-alpine AS frontend-build
+WORKDIR /workspace/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# Package the frontend assets together with the backend application.
+FROM eclipse-temurin:21-jdk AS backend-build
+WORKDIR /workspace/backend
+COPY backend/.mvn/ .mvn/
+COPY backend/mvnw backend/pom.xml ./
+RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
+COPY backend/src/ src/
+COPY --from=frontend-build /workspace/frontend/dist/ src/main/resources/static/
+RUN ./mvnw -B package -DskipTests
+
+# Run the combined application as a non-root user.
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl passwd \
+    && groupadd --system --gid 10001 testa \
+    && useradd --system --uid 10001 --gid testa --no-create-home --shell /usr/sbin/nologin testa \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=backend-build /workspace/backend/target/backend-0.0.1-SNAPSHOT.jar /app/testa.jar
+EXPOSE 8080
+HEALTHCHECK --interval=5s --timeout=3s --start-period=35s --retries=12 \
+    CMD curl --fail --silent http://localhost:8080/api/v1/auth/csrf || exit 1
+USER testa
+ENTRYPOINT ["java", "-jar", "/app/testa.jar"]

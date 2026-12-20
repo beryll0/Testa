@@ -1,5 +1,6 @@
 package io.github.emresurgun.backend.config;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -46,6 +47,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        // Let the browser load the SPA while keeping every API route protected.
+                        .requestMatchers((HttpServletRequest request) ->
+                                HttpMethod.GET.matches(request.getMethod())
+                                        && !request.getServletPath().equals("/api")
+                                        && !request.getServletPath().startsWith("/api/")).permitAll()
                         .anyRequest().authenticated())
                 // This is a JSON API; do not redirect clients to an HTML login page.
                 .formLogin(AbstractHttpConfigurer::disable)
