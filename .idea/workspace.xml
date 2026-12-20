@@ -4,8 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="feat(auth): load users from database">
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/io/github/emresurgun/backend/auth/DatabaseUserDetailsService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/io/github/emresurgun/backend/auth/DatabaseUserDetailsService.java" afterDir="false" />
+    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="feat(auth): configure BCrypt password encoder">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/io/github/emresurgun/backend/testrun/TestRunService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/io/github/emresurgun/backend/testrun/TestRunService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/resources/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/resources/application.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.yml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -13,7 +16,7 @@
     <option name="LAST_RESOLUTION" value="IGNORE" />
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="48" />
+    <option name="cachedIndexableFilesCount" value="145" />
     <option name="fileBasedEmbeddingIndicesEnabled" value="true" />
   </component>
   <component name="Git.Settings">
@@ -36,29 +39,33 @@
     &quot;accountId&quot;: &quot;c4a81005-a30f-4986-b9ed-8463a981834b&quot;
   }
 }</component>
+  <component name="KubernetesApiPersistence">{}</component>
+  <component name="KubernetesApiProvider">{
+  &quot;isMigrated&quot;: true
+}</component>
   <component name="McpProjectServerCommands">
     <commands />
     <urls />
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.029587611363825" />
-      <entry key="MS500" value="1.6552294175519744" />
-      <entry key="S2" value="3.546319284475691" />
-      <entry key="S5" value="5.8624876944185855" />
-      <entry key="S10" value="8.02454198277608" />
-      <entry key="S30" value="10.80889353441957" />
-      <entry key="S60" value="11.817925488175659" />
-      <entry key="M2" value="12.55347263735054" />
-      <entry key="M5" value="15.508035798398163" />
-      <entry key="M10" value="21.245188747082693" />
-      <entry key="M15" value="25.39610203239319" />
-      <entry key="M30" value="31.844835943514614" />
-      <entry key="H1" value="36.34107861981693" />
-      <entry key="H2" value="39.007026835108654" />
-      <entry key="H4" value="40.46010613013169" />
-      <entry key="D1" value="41.737094391521104" />
-      <entry key="W1" value="41.96228576817494" />
+      <entry key="MS100" value="1.701241228184142" />
+      <entry key="MS500" value="3.7057097922157993" />
+      <entry key="S2" value="4.618906406988039" />
+      <entry key="S5" value="4.842218174736312" />
+      <entry key="S10" value="4.923265431997562" />
+      <entry key="S30" value="5.971932514097206" />
+      <entry key="S60" value="9.226318172192823" />
+      <entry key="M2" value="13.730054487306356" />
+      <entry key="M5" value="18.64415397238757" />
+      <entry key="M10" value="21.496692838967242" />
+      <entry key="M15" value="22.993729363088942" />
+      <entry key="M30" value="25.336231093224942" />
+      <entry key="H1" value="29.916819707958847" />
+      <entry key="H2" value="42.15442685278502" />
+      <entry key="H4" value="59.14417492979306" />
+      <entry key="D1" value="87.0067873666031" />
+      <entry key="W1" value="93.79559616179965" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -80,23 +87,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9947148656388881" />
-      <entry key="MS500" value="1.6447204709015433" />
-      <entry key="S2" value="3.5409810885449513" />
-      <entry key="S5" value="5.858972668845207" />
-      <entry key="S10" value="8.022143476647688" />
-      <entry key="S30" value="10.807818063014313" />
-      <entry key="S60" value="11.817337206363328" />
-      <entry key="M2" value="12.553149936445962" />
-      <entry key="M5" value="15.50782579159701" />
-      <entry key="M10" value="21.245011033332442" />
-      <entry key="M15" value="25.39595063073152" />
-      <entry key="M30" value="31.84473558505783" />
-      <entry key="H1" value="36.34102006086657" />
-      <entry key="H2" value="39.00699510214342" />
-      <entry key="H4" value="40.460089599106084" />
-      <entry key="D1" value="41.737091539377516" />
-      <entry key="W1" value="41.962285358287694" />
+      <entry key="MS100" value="1.6516466745150638" />
+      <entry key="MS500" value="3.681144125550597" />
+      <entry key="S2" value="4.6109934871777005" />
+      <entry key="S5" value="4.83887718852071" />
+      <entry key="S10" value="4.921563115218737" />
+      <entry key="S30" value="5.971247038879321" />
+      <entry key="S60" value="9.225793662051032" />
+      <entry key="M2" value="13.729666327582644" />
+      <entry key="M5" value="18.643935003464797" />
+      <entry key="M10" value="21.4965472703475" />
+      <entry key="M15" value="22.99361347624606" />
+      <entry key="M30" value="25.33615519327476" />
+      <entry key="H1" value="29.916768404624836" />
+      <entry key="H2" value="42.15438763491722" />
+      <entry key="H4" value="59.144146544700455" />
+      <entry key="D1" value="87.00678029749318" />
+      <entry key="W1" value="93.79559507127081" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -111,27 +118,27 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "RunOnceActivity.MCP Project settings loaded": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "codeWithMe.voiceChat.enabledByDefault": "false",
-    "git-widget-placeholder": "backend-development",
-    "git.auto.fetch.suggestion.counter": "1",
-    "kotlin-language-version-configured": "true",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "reference.settings.project.maven.repository.indices",
-    "ts.external.directory.path": "/Users/emresurgun/Desktop/Testa/frontend/node_modules/typescript/lib",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;backend-development&quot;,
+    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;1&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;reference.settings.project.maven.repository.indices&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;/Users/emresurgun/Desktop/Testa/frontend/node_modules/typescript/lib&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="MoveFile.RECENT_KEYS">
       <recent name="$PROJECT_DIR$/Frontend" />
@@ -164,7 +171,11 @@
       <updated>1797621009044</updated>
       <workItem from="1797621010060" duration="1055000" />
       <workItem from="1797622081874" duration="5455000" />
-      <workItem from="1797677698432" duration="4306000" />
+      <workItem from="1797677698432" duration="22052000" />
+      <workItem from="1797757193930" duration="3189000" />
+      <workItem from="1797761051652" duration="1094000" />
+      <workItem from="1797769071681" duration="10249000" />
+      <workItem from="1797793803810" duration="2457000" />
     </task>
     <task id="LOCAL-00001" summary="initial backend creation">
       <option name="closed" value="true" />
@@ -214,7 +225,23 @@
       <option name="project" value="LOCAL" />
       <updated>1797685077276</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="docs(auth): explain database user loading">
+      <option name="closed" value="true" />
+      <created>1797685125304</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1797685125304</updated>
+    </task>
+    <task id="LOCAL-00008" summary="feat(auth): configure BCrypt password encoder">
+      <option name="closed" value="true" />
+      <created>1797685260254</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1797685260254</updated>
+    </task>
+    <option name="localTasksCounter" value="9" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -237,6 +264,8 @@
     <MESSAGE value="feat(user): add user persistence entity" />
     <MESSAGE value="feat(user): add user repository" />
     <MESSAGE value="feat(auth): load users from database" />
-    <option name="LAST_COMMIT_MESSAGE" value="feat(auth): load users from database" />
+    <MESSAGE value="docs(auth): explain database user loading" />
+    <MESSAGE value="feat(auth): configure BCrypt password encoder" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat(auth): configure BCrypt password encoder" />
   </component>
 </project>

@@ -1,10 +1,11 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-testa}
       POSTGRES_USER: ${POSTGRES_USER:-testa}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-testa-local-password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde tanımlı olmalı}
     volumes:
       - testa-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -16,29 +17,30 @@ services:
   backend:
     build:
       context: ./backend
+    restart: unless-stopped
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-testa}
       DB_USERNAME: ${POSTGRES_USER:-testa}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-testa-local-password}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde tanımlı olmalı}
       SYSTEM_ACCOUNT_NAME: ${SYSTEM_ACCOUNT_NAME:-Testa System Account}
-      SYSTEM_ACCOUNT_EMAIL: ${SYSTEM_ACCOUNT_EMAIL:-admin@testa.local}
-      SYSTEM_ACCOUNT_PASSWORD: ${SYSTEM_ACCOUNT_PASSWORD:-TestaLocal2026!}
-      TESTER_BASE_URL: ${TESTER_BASE_URL:-}
-      TESTER_API_TOKEN: ${TESTER_API_TOKEN:-}
+      SYSTEM_ACCOUNT_EMAIL: ${SYSTEM_ACCOUNT_EMAIL:?SYSTEM_ACCOUNT_EMAIL .env içinde tanımlı olmalı}
+      SYSTEM_ACCOUNT_PASSWORD: ${SYSTEM_ACCOUNT_PASSWORD:?SYSTEM_ACCOUNT_PASSWORD .env içinde tanımlı olmalı}
+      TESTER_BASE_URL: ${TESTER_BASE_URL:?TESTER_BASE_URL .env içinde tanımlı olmalı}
+      TESTER_API_TOKEN: ${TESTER_API_TOKEN:?TESTER_API_TOKEN .env içinde tanımlı olmalı}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     depends_on:
       postgres:
         condition: service_healthy
-    ports:
-      - "8080:8080"
 
   frontend:
     build:
       context: ./frontend
+    restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "5173:80"
+      - "80:80"
 
 volumes:
   testa-postgres-data:
