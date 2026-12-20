@@ -3,7 +3,10 @@ FROM node:22-alpine AS frontend-build
 WORKDIR /workspace/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-COPY frontend/ ./
+COPY frontend/index.html ./index.html
+COPY frontend/src/ ./src/
+COPY frontend/public/ ./public/
+COPY frontend/postcss.config.js frontend/tailwind.config.js frontend/tsconfig.json frontend/vite.config.ts ./
 RUN npm run build
 
 # Package the frontend assets together with the backend application.
