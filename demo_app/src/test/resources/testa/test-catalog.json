@@ -1,0 +1,100 @@
+{
+  "catalogVersion": 1,
+  "application": "testa-demo-orders",
+  "requirements": [
+    {
+      "code": "FR-01",
+      "title": "Product catalog"
+    },
+    {
+      "code": "FR-02",
+      "title": "Order creation and stock control"
+    },
+    {
+      "code": "FR-03",
+      "title": "Order status transitions and cancellation"
+    }
+  ],
+  "tests": [
+    {
+      "automationKey": "DEMO-CAT-001",
+      "requirementCode": "FR-01",
+      "title": "The product list contains the expected product fields",
+      "type": "API",
+      "testClass": "dev.testa.demo.product.ProductCatalogApiTest",
+      "testMethod": "productListContainsExpectedFields"
+    },
+    {
+      "automationKey": "DEMO-CAT-002",
+      "requirementCode": "FR-01",
+      "title": "A non-existent product id returns 404",
+      "type": "API",
+      "testClass": "dev.testa.demo.product.ProductCatalogApiTest",
+      "testMethod": "unknownProductReturns404"
+    },
+    {
+      "automationKey": "DEMO-ORD-001",
+      "requirementCode": "FR-02",
+      "title": "An order with a valid product and quantity is created and its total is calculated correctly",
+      "type": "API",
+      "testClass": "dev.testa.demo.order.OrderCreationApiTest",
+      "testMethod": "createsOrderWithCorrectTotal"
+    },
+    {
+      "automationKey": "DEMO-ORD-002",
+      "requirementCode": "FR-02",
+      "title": "A zero or negative quantity is rejected",
+      "type": "API",
+      "testClass": "dev.testa.demo.order.OrderCreationApiTest",
+      "testMethod": "rejectsZeroOrNegativeQuantity"
+    },
+    {
+      "automationKey": "DEMO-ORD-003",
+      "requirementCode": "FR-02",
+      "title": "Insufficient stock rejects the request and no order is created",
+      "type": "API",
+      "testClass": "dev.testa.demo.order.OrderCreationApiTest",
+      "testMethod": "rejectsWhenStockIsInsufficient"
+    },
+    {
+      "automationKey": "DEMO-ORD-004",
+      "requirementCode": "FR-02",
+      "title": "After an order is created, product stock decreases by the ordered quantity",
+      "type": "API",
+      "testClass": "dev.testa.demo.order.OrderCreationApiTest",
+      "testMethod": "decreasesStockByOrderedQuantity"
+    },
+    {
+      "automationKey": "DEMO-LIFE-001",
+      "requirementCode": "FR-03",
+      "title": "A pending order is paid successfully and its status becomes PAID",
+      "type": "API",
+      "testClass": "dev.testa.demo.order.OrderLifecycleApiTest",
+      "testMethod": "pendingOrderCanBePaid"
+    },
+    {
+      "automationKey": "DEMO-LIFE-002",
+      "requirementCode": "FR-03",
+      "title": "A paid order can be shipped and its status becomes SHIPPED",
+      "type": "API",
+      "testClass": "dev.testa.demo.order.OrderLifecycleApiTest",
+      "testMethod": "paidOrderCanBeShipped"
+    },
+    {
+      "automationKey": "DEMO-LIFE-003",
+      "requirementCode": "FR-03",
+      "title": "Shipping an unpaid order is rejected and its status does not change",
+      "type": "API",
+      "testClass": "dev.testa.demo.order.OrderLifecycleApiTest",
+      "testMethod": "unpaidOrderCannotBeShipped"
+    },
+    {
+      "automationKey": "DEMO-LIFE-004",
+      "requirementCode": "FR-03",
+      "title": "A pending order is cancelled; status becomes CANCELLED and stock is restored",
+      "type": "API",
+      "testClass": "dev.testa.demo.order.OrderLifecycleApiTest",
+      "testMethod": "pendingOrderCancelRestoresStock"
+    }
+  ]
+}
