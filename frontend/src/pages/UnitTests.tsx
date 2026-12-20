@@ -15,6 +15,7 @@ export default function UnitTests() {
   const [catalog, setCatalog] = useState<CatalogTest[]>([]);
   const [catalogError, setCatalogError] = useState('');
   const [catalogBuild, setCatalogBuild] = useState('');
+  const [runningId, setRunningId] = useState<number | null>(null);
   const [draft, setDraft] = useState({ title: '', description: '', junitId: '' });
 
   const refresh = useCallback(() => {
@@ -42,6 +43,17 @@ export default function UnitTests() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not register the unit test.'); }
   };
 
+  const run = async (unitTestId: number) => {
+    setRunningId(unitTestId);
+    try {
+      const result = await api(`/projects/${pid}/test-runs`, uid, 'POST', { unit_test_id: unitTestId });
+      toast('Unit test execution queued'); location.href = `/run/${result.id}`;
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not start the unit test.', true);
+      setRunningId(null);
+    }
+  };
+
   return (
     <Page crumbs={[["Overview", "/"], ['Unit Tests']]} title="Unit Tests"
       actions={can('author') && !creating && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={14} />Add unit test</button>}>
@@ -66,6 +78,7 @@ export default function UnitTests() {
         {rows.map(test => <article key={test.id} className="p-4">
           <div className="flex flex-wrap items-center gap-2"><Link to={`/unit-tests/${test.id}`} className="font-medium text-brand hover:underline">{test.title}</Link>
             {test.requirementCode ? <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-medium text-brand">{test.requirementCode}</span> : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-mute">Not in a scenario</span>}</div>
+          {can('execute') && <button className="btn mt-2" disabled={runningId === test.id} onClick={() => run(test.id)}>{runningId === test.id ? 'Starting…' : 'Run unit test'}</button>}
           {test.description && <p className="mt-1 text-sm text-mute">{test.description}</p>}
           <code className="mt-2 block break-all text-xs text-brand">{test.junitId}</code>
         </article>)}
