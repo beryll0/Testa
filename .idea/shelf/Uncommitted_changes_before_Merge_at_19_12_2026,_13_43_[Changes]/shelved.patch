@@ -1,0 +1,112 @@
+Index: Dockerfile
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/Dockerfile b/frontend/Dockerfile
+rename from Dockerfile
+rename to frontend/Dockerfile
+--- a/Dockerfile	(revision f360f15d83a65bf226cb7c25ea558212d8444b6a)
++++ b/frontend/Dockerfile	(date 1797621655036)
+@@ -2,7 +2,7 @@
+ WORKDIR /app
+ COPY package.json ./
+ RUN npm install
+-COPY . .
++COPY .. .
+ RUN npm run build
+ 
+ FROM nginx:1.27-alpine
+Index: tsconfig.json
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/tsconfig.json b/frontend/tsconfig.json
+rename from tsconfig.json
+rename to frontend/tsconfig.json
+--- a/tsconfig.json	(revision f360f15d83a65bf226cb7c25ea558212d8444b6a)
++++ b/frontend/tsconfig.json	(date 1797621655012)
+@@ -1,1 +1,3 @@
+-{"compilerOptions":{"target":"ES2020","lib":["ES2022","DOM","DOM.Iterable"],"module":"ESNext","moduleResolution":"Bundler","jsx":"react-jsx","strict":false,"skipLibCheck":true,"noEmit":true},"include":["src"]}
++{"compilerOptions":{"target":"ES2020","lib":["ES2022","DOM","DOM.Iterable"],"module":"ESNext","moduleResolution":"Bundler","jsx":"react-jsx","strict":false,"skipLibCheck":true,"noEmit":true},"include":[
++  "src"
++]}
+diff --git a/package-lock.json b/frontend/package-lock.json
+rename from package-lock.json
+rename to frontend/package-lock.json
+diff --git a/README.md b/frontend/README.md
+rename from README.md
+rename to frontend/README.md
+diff --git a/index.html b/frontend/index.html
+rename from index.html
+rename to frontend/index.html
+diff --git a/src/vite-env.d.ts b/frontend/src/vite-env.d.ts
+rename from src/vite-env.d.ts
+rename to frontend/src/vite-env.d.ts
+diff --git a/src/index.css b/frontend/src/index.css
+rename from src/index.css
+rename to frontend/src/index.css
+diff --git a/nginx.conf b/frontend/nginx.conf
+rename from nginx.conf
+rename to frontend/nginx.conf
+diff --git a/src/main.tsx b/frontend/src/main.tsx
+rename from src/main.tsx
+rename to frontend/src/main.tsx
+diff --git a/src/lib.tsx b/frontend/src/lib.tsx
+rename from src/lib.tsx
+rename to frontend/src/lib.tsx
+diff --git a/src/mock.ts b/frontend/src/mock.ts
+rename from src/mock.ts
+rename to frontend/src/mock.ts
+diff --git a/.env.example b/frontend/.env.example
+rename from .env.example
+rename to frontend/.env.example
+diff --git a/package.json b/frontend/package.json
+rename from package.json
+rename to frontend/package.json
+diff --git a/vite.config.ts b/frontend/vite.config.ts
+rename from vite.config.ts
+rename to frontend/vite.config.ts
+diff --git a/tailwind.config.js b/frontend/tailwind.config.js
+rename from tailwind.config.js
+rename to frontend/tailwind.config.js
+diff --git a/postcss.config.js b/frontend/postcss.config.js
+rename from postcss.config.js
+rename to frontend/postcss.config.js
+diff --git a/src/services/ai/types.ts b/frontend/src/services/ai/types.ts
+rename from src/services/ai/types.ts
+rename to frontend/src/services/ai/types.ts
+diff --git a/src/components/AiInsights.tsx b/frontend/src/components/AiInsights.tsx
+rename from src/components/AiInsights.tsx
+rename to frontend/src/components/AiInsights.tsx
+diff --git a/src/services/ai/useAiInsights.ts b/frontend/src/services/ai/useAiInsights.ts
+rename from src/services/ai/useAiInsights.ts
+rename to frontend/src/services/ai/useAiInsights.ts
+diff --git a/src/services/ai/routes.ts b/frontend/src/services/ai/routes.ts
+rename from src/services/ai/routes.ts
+rename to frontend/src/services/ai/routes.ts
+diff --git a/public/favicon.svg b/frontend/public/favicon.svg
+rename from public/favicon.svg
+rename to frontend/public/favicon.svg
+diff --git a/docs/AI_INTEGRATION.md b/frontend/docs/AI_INTEGRATION.md
+rename from docs/AI_INTEGRATION.md
+rename to frontend/docs/AI_INTEGRATION.md
+diff --git a/src/config.ts b/frontend/src/config.ts
+rename from src/config.ts
+rename to frontend/src/config.ts
+diff --git a/src/App.tsx b/frontend/src/App.tsx
+rename from src/App.tsx
+rename to frontend/src/App.tsx
+diff --git a/src/services/ai/httpProvider.ts b/frontend/src/services/ai/httpProvider.ts
+rename from src/services/ai/httpProvider.ts
+rename to frontend/src/services/ai/httpProvider.ts
+diff --git a/src/services/ai/index.ts b/frontend/src/services/ai/index.ts
+rename from src/services/ai/index.ts
+rename to frontend/src/services/ai/index.ts
+diff --git a/src/services/ai/ruleBasedProvider.ts b/frontend/src/services/ai/ruleBasedProvider.ts
+rename from src/services/ai/ruleBasedProvider.ts
+rename to frontend/src/services/ai/ruleBasedProvider.ts
+diff --git a/src/services/ai/validate.ts b/frontend/src/services/ai/validate.ts
+rename from src/services/ai/validate.ts
+rename to frontend/src/services/ai/validate.ts

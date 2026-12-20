@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="feat(auth): load users from database">
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/io/github/emresurgun/backend/auth/DatabaseUserDetailsService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/io/github/emresurgun/backend/auth/DatabaseUserDetailsService.java" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="EmbeddingIndexingInfo">
+    <option name="cachedIndexableFilesCount" value="48" />
+    <option name="fileBasedEmbeddingIndicesEnabled" value="true" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="main" />
+      </map>
+    </option>
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;emresurgun&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/beryll0/Testa.git&quot;,
+    &quot;accountId&quot;: &quot;c4a81005-a30f-4986-b9ed-8463a981834b&quot;
+  }
+}</component>
+  <component name="McpProjectServerCommands">
+    <commands />
+    <urls />
+  </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.029587611363825" />
+      <entry key="MS500" value="1.6552294175519744" />
+      <entry key="S2" value="3.546319284475691" />
+      <entry key="S5" value="5.8624876944185855" />
+      <entry key="S10" value="8.02454198277608" />
+      <entry key="S30" value="10.80889353441957" />
+      <entry key="S60" value="11.817925488175659" />
+      <entry key="M2" value="12.55347263735054" />
+      <entry key="M5" value="15.508035798398163" />
+      <entry key="M10" value="21.245188747082693" />
+      <entry key="M15" value="25.39610203239319" />
+      <entry key="M30" value="31.844835943514614" />
+      <entry key="H1" value="36.34107861981693" />
+      <entry key="H2" value="39.007026835108654" />
+      <entry key="H4" value="40.46010613013169" />
+      <entry key="D1" value="41.737094391521104" />
+      <entry key="W1" value="41.96228576817494" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="0.0" />
+      <entry key="M2" value="0.0" />
+      <entry key="M5" value="0.0" />
+      <entry key="M10" value="0.0" />
+      <entry key="M15" value="0.0" />
+      <entry key="M30" value="0.0" />
+      <entry key="H1" value="0.0" />
+      <entry key="H2" value="0.0" />
+      <entry key="H4" value="0.0" />
+      <entry key="D1" value="0.0" />
+      <entry key="W1" value="0.0" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="0.9947148656388881" />
+      <entry key="MS500" value="1.6447204709015433" />
+      <entry key="S2" value="3.5409810885449513" />
+      <entry key="S5" value="5.858972668845207" />
+      <entry key="S10" value="8.022143476647688" />
+      <entry key="S30" value="10.807818063014313" />
+      <entry key="S60" value="11.817337206363328" />
+      <entry key="M2" value="12.553149936445962" />
+      <entry key="M5" value="15.50782579159701" />
+      <entry key="M10" value="21.245011033332442" />
+      <entry key="M15" value="25.39595063073152" />
+      <entry key="M30" value="31.84473558505783" />
+      <entry key="H1" value="36.34102006086657" />
+      <entry key="H2" value="39.00699510214342" />
+      <entry key="H4" value="40.460089599106084" />
+      <entry key="D1" value="41.737091539377516" />
+      <entry key="W1" value="41.962285358287694" />
+    </decayedShown>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="CurrentFile" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 2,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3NewncsuTi2gtnyqXWISVpFUD1J" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.MCP Project settings loaded": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "git-widget-placeholder": "backend-development",
+    "git.auto.fetch.suggestion.counter": "1",
+    "kotlin-language-version-configured": "true",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "reference.settings.project.maven.repository.indices",
+    "ts.external.directory.path": "/Users/emresurgun/Desktop/Testa/frontend/node_modules/typescript/lib",
+    "vue.rearranger.settings.migration": "true"
+  }
+}]]></component>
+  <component name="RecentsManager">
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/Frontend" />
+    </key>
+  </component>
+  <component name="RunManager">
+    <configuration name="BackendApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UpdateClassesAndResources" />
+      <module name="backend" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="io.github.emresurgun.backend.BackendApplication" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-30f59d01ecdd-37e91769500f-intellij.indexing.shared.core-IU-261.27258.48" />
+        <option value="bundled-js-predefined-d6986cc7102b-31caf2ab9e3c-JavaScript-IU-261.27258.48" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="fab980e0-a062-4698-bc91-f2a04d331627" name="Changes" comment="" />
+      <created>1797621009044</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1797621009044</updated>
+      <workItem from="1797621010060" duration="1055000" />
+      <workItem from="1797622081874" duration="5455000" />
+      <workItem from="1797677698432" duration="4306000" />
+    </task>
+    <task id="LOCAL-00001" summary="initial backend creation">
+      <option name="closed" value="true" />
+      <created>1797683983066</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1797683983066</updated>
+    </task>
+    <task id="LOCAL-00002" summary="initial backend creation">
+      <option name="closed" value="true" />
+      <created>1797684002092</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1797684002092</updated>
+    </task>
+    <task id="LOCAL-00003" summary="Added spring security dependency and security config">
+      <option name="closed" value="true" />
+      <created>1797684707488</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1797684707488</updated>
+    </task>
+    <task id="LOCAL-00004" summary="feat(user): add user persistence entity">
+      <option name="closed" value="true" />
+      <created>1797684841848</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1797684841848</updated>
+    </task>
+    <task id="LOCAL-00005" summary="feat(user): add user repository">
+      <option name="closed" value="true" />
+      <created>1797684920276</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1797684920276</updated>
+    </task>
+    <task id="LOCAL-00006" summary="feat(auth): load users from database">
+      <option name="closed" value="true" />
+      <created>1797685077276</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1797685077276</updated>
+    </task>
+    <option name="localTasksCounter" value="7" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="initial backend creation" />
+    <MESSAGE value="Added spring security dependency and security config" />
+    <MESSAGE value="feat(user): add user persistence entity" />
+    <MESSAGE value="feat(user): add user repository" />
+    <MESSAGE value="feat(auth): load users from database" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat(auth): load users from database" />
+  </component>
+</project>
