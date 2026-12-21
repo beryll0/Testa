@@ -1,0 +1,20 @@
+{
+  "properties": [
+    {
+      "name": "tester.demo-path",
+      "type": "java.lang.String",
+      "description": "Path to the demo Maven project."
+    },
+    {
+      "name": "tester.data-path",
+      "type": "java.lang.String",
+      "description": "Directory for build workspaces and execution records.",
+      "defaultValue": "./runner-data"
+    },
+    {
+      "name": "tester.api-token",
+      "type": "java.lang.String",
+      "description": "Bearer token required for API authentication."
+    }
+  ]
+}
