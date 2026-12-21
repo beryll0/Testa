@@ -5,12 +5,14 @@ import io.github.emresurgun.backend.project.Project;
 import io.github.emresurgun.backend.project.ProjectRepository;
 import io.github.emresurgun.backend.requirement.Requirement;
 import io.github.emresurgun.backend.requirement.RequirementRepository;
+import io.github.emresurgun.backend.testrun.UnitTestOutcomes;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 /** Creates requirement-bound scenarios and assigns each JUnit test to at most one scenario. */
 @Service
@@ -20,21 +22,24 @@ public class TestScenarioService {
     private final RequirementRepository requirements;
     private final ProjectRepository projects;
     private final ProjectAccessService access;
+    private final UnitTestOutcomes outcomes;
 
     public TestScenarioService(TestScenarioRepository scenarios, UnitTestRepository unitTests,
                                RequirementRepository requirements, ProjectRepository projects,
-                               ProjectAccessService access) {
+                               ProjectAccessService access, UnitTestOutcomes outcomes) {
         this.scenarios = scenarios;
         this.unitTests = unitTests;
         this.requirements = requirements;
         this.projects = projects;
         this.access = access;
+        this.outcomes = outcomes;
     }
 
     @Transactional(readOnly = true)
     public List<TestScenarioResponse> list(Long projectId, String email) {
         access.requireMemberOrAdmin(projectId, email);
-        return scenarios.findAllByProject_IdOrderByIdAsc(projectId).stream().map(this::toResponse).toList();
+        Map<Long, String> results = outcomes.forProject(projectId);
+        return scenarios.findAllByProject_IdOrderByIdAsc(projectId).stream().map(s -> toResponse(s, results)).toList();
     }
 
     @Transactional
@@ -46,7 +51,7 @@ public class TestScenarioService {
         TestScenario scenario = scenarios.save(new TestScenario(project, requirement,
                 request.title().trim(), clean(request.description())));
         tests.forEach(test -> test.assignTo(scenario));
-        return TestScenarioResponse.from(scenario, tests);
+        return TestScenarioResponse.from(scenario, tests, outcomes.forProject(projectId));
     }
 
     @Transactional
@@ -60,7 +65,7 @@ public class TestScenarioService {
         oldTests.forEach(test -> test.assignTo(null));
         scenario.update(requirement, request.title().trim(), clean(request.description()));
         nextTests.forEach(test -> test.assignTo(scenario));
-        return TestScenarioResponse.from(scenario, nextTests);
+        return TestScenarioResponse.from(scenario, nextTests, outcomes.forProject(projectId));
     }
 
     @Transactional
@@ -86,14 +91,14 @@ public class TestScenarioService {
         return tests;
     }
 
-    private TestScenarioResponse toResponse(TestScenario scenario) {
-        return TestScenarioResponse.from(scenario, unitTests.findAllByScenario_IdOrderByIdAsc(scenario.getId()));
+    private TestScenarioResponse toResponse(TestScenario scenario, Map<Long, String> results) {
+        return TestScenarioResponse.from(scenario, unitTests.findAllByScenario_IdOrderByIdAsc(scenario.getId()), results);
     }
 
     private Requirement getRequirementInProject(Long requirementId, Long projectId) {
         Requirement requirement = requirements.findById(requirementId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Requirement not found"));
-        if (!requirement.getEpic().getSprint().getProject().getId().equals(projectId)) {
+        if (!requirement.getEpic().getProject().getId().equals(projectId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Requirement belongs to another project");
         }
         return requirement;

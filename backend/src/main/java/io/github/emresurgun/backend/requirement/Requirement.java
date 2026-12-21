@@ -1,6 +1,7 @@
 package io.github.emresurgun.backend.requirement;
 
 import io.github.emresurgun.backend.epic.Epic;
+import io.github.emresurgun.backend.sprint.Sprint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -17,7 +18,8 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 
 /**
- * Represents a functional requirement that must belong to an epic; managed by RequirementService.
+ * Represents a functional requirement that belongs to an epic and is delivered in at most one sprint;
+ * managed by RequirementService.
  */
 @Entity
 @Table(name = "requirements")
@@ -30,6 +32,11 @@ public class Requirement {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "epic_id", nullable = false)
     private Epic epic;
+
+    // Null while the requirement is not yet planned into a sprint.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sprint_id")
+    private Sprint sprint;
 
     @NotBlank
     @Size(max = 20)
@@ -60,8 +67,9 @@ public class Requirement {
         // Required by JPA.
     }
 
-    public Requirement(Epic epic, String code, String title, String description, String priority, String criteria) {
+    public Requirement(Epic epic, Sprint sprint, String code, String title, String description, String priority, String criteria) {
         this.epic = epic;
+        this.sprint = sprint;
         this.code = code;
         this.title = title;
         this.description = description;
@@ -69,7 +77,8 @@ public class Requirement {
         this.criteria = criteria;
     }
 
-    public void update(String title, String description, String priority, String criteria) {
+    public void update(Sprint sprint, String title, String description, String priority, String criteria) {
+        this.sprint = sprint;
         this.title = title;
         this.description = description;
         this.priority = priority;
@@ -85,6 +94,7 @@ public class Requirement {
 
     public Long getId() { return id; }
     public Epic getEpic() { return epic; }
+    public Sprint getSprint() { return sprint; }
     public String getCode() { return code; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }

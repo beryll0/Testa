@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record RequirementResponse(
         Long id,
         @JsonProperty("epic_id") Long epicId,
+        @JsonProperty("sprint_id") Long sprintId,
         String code,
         String title,
         String description,

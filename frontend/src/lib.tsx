@@ -50,7 +50,9 @@ const grp = (a: any[], k: string) => {
 export function derive(m: any) {
   const steps = grp(m.steps ?? [], 'test_case_id'), tcs = grp((m.tcs ?? []).filter((t: any) => t.requirement_id), 'requirement_id');
   const scenarios = grp(m.testScenarios ?? [], 'requirementId');
-  const reqs = grp(m.reqs ?? [], 'epic_id'), eps = grp((m.epics ?? []).filter((e: any) => e.sprint_id), 'sprint_id');
+  // Hierarchy: Epic -> Requirement -> Sprint. A requirement belongs to one epic and may be planned into one sprint.
+  const reqs = grp(m.reqs ?? [], 'epic_id'), sprintReqs = grp((m.reqs ?? []).filter((r: any) => r.sprint_id), 'sprint_id');
+  const epicById = new Map<number, any>((m.epics ?? []).map((e: any) => [e.id, e]));
   const g = (mp: Map<number, any[]>, id: number) => mp.get(id) || [];
   const countTests = (tests: any[]) => {
     const counts = { passed: 0, failed: 0, waiting: 0 };
@@ -59,7 +61,10 @@ export function derive(m: any) {
   };
   const D: any = {
     stepsOf: (t: any) => g(steps, t.id),
-    tcsOf: (r: any) => g(tcs, r.id), reqsOf: (e: any) => g(reqs, e.id), epicsOf: (s: any) => g(eps, s.id),
+    tcsOf: (r: any) => g(tcs, r.id), reqsOf: (e: any) => g(reqs, e.id), reqsInSprint: (s: any) => g(sprintReqs, s.id),
+    // Epics that deliver requirements in this sprint, and sprints that deliver requirements of this epic.
+    epicsOf: (s: any) => [...new Set(g(sprintReqs, s.id).map((r: any) => r.epic_id))].map(id => epicById.get(id)).filter(Boolean),
+    sprintsOf: (e: any) => (m.sprints ?? []).filter((s: any) => g(reqs, e.id).some((r: any) => r.sprint_id === s.id)),
     scenariosOf: (r: any) => g(scenarios, r.id),
     unitTestsOf: (r: any) => g(scenarios, r.id).flatMap((scenario: any) => scenario.unitTests ?? []),
     tcSt: (t: any) => { const s = g(steps, t.id); return s.some(x => x.status === 'failed') ? 'failed' : s.length && s.every(x => x.status === 'passed') ? 'passed' : 'waiting'; },
@@ -68,7 +73,7 @@ export function derive(m: any) {
   };
   D.statReqs = (rs: any[]) => countTests(rs.flatMap(r => D.unitTestsOf(r)));
   D.statEpic = (e: any) => D.statReqs(D.reqsOf(e));
-  D.statSprint = (s: any) => D.statReqs(D.epicsOf(s).flatMap(D.reqsOf));
+  D.statSprint = (s: any) => D.statReqs(D.reqsInSprint(s));
   D.statAll = () => countTests(m.unitTests ?? []);
   return D;
 }
