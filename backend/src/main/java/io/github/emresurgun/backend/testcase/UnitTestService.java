@@ -6,11 +6,13 @@ import io.github.emresurgun.backend.project.ProjectRepository;
 import io.github.emresurgun.backend.runner.TesterCatalogTest;
 import io.github.emresurgun.backend.runner.TesterClient;
 import io.github.emresurgun.backend.testrun.TestRunItemRepository;
+import io.github.emresurgun.backend.testrun.UnitTestOutcomes;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import java.util.Map;
 
 /** Registers and manages project-scoped JUnit method metadata; called by UnitTestController. */
 @Service
@@ -20,20 +22,24 @@ public class UnitTestService {
     private final ProjectAccessService access;
     private final TesterClient testerClient;
     private final TestRunItemRepository runItems;
+    private final UnitTestOutcomes outcomes;
 
     public UnitTestService(UnitTestRepository unitTests, ProjectRepository projects, ProjectAccessService access,
-                           TesterClient testerClient, TestRunItemRepository runItems) {
+                           TesterClient testerClient, TestRunItemRepository runItems,
+                           UnitTestOutcomes outcomes) {
         this.unitTests = unitTests;
         this.projects = projects;
         this.access = access;
         this.testerClient = testerClient;
         this.runItems = runItems;
+        this.outcomes = outcomes;
     }
 
     @Transactional(readOnly = true)
     public List<UnitTestResponse> list(Long projectId, String email) {
         access.requireMemberOrAdmin(projectId, email);
-        return unitTests.findAllByProject_IdOrderByIdAsc(projectId).stream().map(UnitTestResponse::from).toList();
+        Map<Long, String> results = outcomes.forProject(projectId);
+        return unitTests.findAllByProject_IdOrderByIdAsc(projectId).stream().map(test -> UnitTestResponse.from(test, results)).toList();
     }
 
     @Transactional
@@ -54,7 +60,7 @@ public class UnitTestService {
     public UnitTestResponse get(Long id, String email) {
         UnitTest test = getTest(id);
         access.requireMemberOrAdmin(test.getProject().getId(), email);
-        return UnitTestResponse.from(test);
+        return UnitTestResponse.from(test, outcomes.forProject(test.getProject().getId()));
     }
 
     @Transactional
@@ -68,7 +74,7 @@ public class UnitTestService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This JUnit method is already registered in the project");
         }
         test.update(request.title().trim(), clean(request.description()), junitId);
-        return UnitTestResponse.from(test);
+        return UnitTestResponse.from(test, outcomes.forProject(projectId));
     }
 
     @Transactional

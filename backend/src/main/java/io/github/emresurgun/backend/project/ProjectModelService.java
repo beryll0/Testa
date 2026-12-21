@@ -13,6 +13,7 @@ import io.github.emresurgun.backend.sprint.SprintResponse;
 import io.github.emresurgun.backend.testcase.TestScenarioRepository;
 import io.github.emresurgun.backend.testcase.TestScenarioResponse;
 import io.github.emresurgun.backend.testcase.UnitTestRepository;
+import io.github.emresurgun.backend.testrun.UnitTestOutcomes;
 import io.github.emresurgun.backend.testcase.UnitTestResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Assembles the project overview payload from persisted project, sprint, epic, and membership data.
@@ -36,6 +38,7 @@ public class ProjectModelService {
     private final ProjectAccessService projectAccessService;
     private final TestScenarioRepository testScenarioRepository;
     private final UnitTestRepository unitTestRepository;
+    private final UnitTestOutcomes unitTestOutcomes;
 
     public ProjectModelService(
             ProjectRepository projectRepository,
@@ -45,7 +48,8 @@ public class ProjectModelService {
             RequirementRepository requirementRepository,
             ProjectAccessService projectAccessService,
             TestScenarioRepository testScenarioRepository,
-            UnitTestRepository unitTestRepository
+            UnitTestRepository unitTestRepository,
+            UnitTestOutcomes unitTestOutcomes
     ) {
         this.projectRepository = projectRepository;
         this.sprintRepository = sprintRepository;
@@ -55,6 +59,7 @@ public class ProjectModelService {
         this.projectAccessService = projectAccessService;
         this.testScenarioRepository = testScenarioRepository;
         this.unitTestRepository = unitTestRepository;
+        this.unitTestOutcomes = unitTestOutcomes;
     }
 
     @Transactional(readOnly = true)
@@ -90,14 +95,16 @@ public class ProjectModelService {
                         requirement.getCriteria()
                 ))
                 .toList();
+        Map<Long, String> outcomes = unitTestOutcomes.forProject(projectId);
         List<TestScenarioResponse> testScenarios = testScenarioRepository.findAllByProject_IdOrderByIdAsc(projectId).stream()
                 .map(scenario -> TestScenarioResponse.from(
                         scenario,
-                        unitTestRepository.findAllByScenario_IdOrderByIdAsc(scenario.getId())
+                        unitTestRepository.findAllByScenario_IdOrderByIdAsc(scenario.getId()),
+                        outcomes
                 ))
                 .toList();
         List<UnitTestResponse> unitTests = unitTestRepository.findAllByProject_IdOrderByIdAsc(projectId).stream()
-                .map(UnitTestResponse::from)
+                .map(test -> UnitTestResponse.from(test, outcomes))
                 .toList();
 
         return new ProjectModelResponse(
