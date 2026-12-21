@@ -178,7 +178,7 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           <nav className="flex min-w-0 flex-1 justify-center gap-0.5">
             <NavLink to="/" end className={link}>Overview</NavLink><NavLink to="/tree" className={link}>Traceability Tree</NavLink>
-            <NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/test-scenarios" className={link}>Test Scenarios</NavLink><NavLink to="/test-cases" className={link}>Unit Tests</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
+            <NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/test-scenarios" className={link}>Test Scenarios</NavLink><NavLink to="/test-cases" className={link}>Unit Tests</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
           </nav>
           {isAdmin && <NavLink to="/users" aria-label="Users" title="Manage users" className={({ isActive }: any) => `grid h-8 w-8 shrink-0 place-items-center rounded-full ${isActive ? 'bg-mint text-brand' : 'text-mute hover:bg-slate-100 hover:text-ink'}`}><UsersIcon size={16} /></NavLink>}
           <span className="whitespace-nowrap text-sm text-mute">Role: {role}</span>
@@ -228,14 +228,18 @@ function Overview() {
 // ---------- Traceability tree ----------
 function Tree() {
   const { model: m, d, exp, setExp, project } = useApp();
-  const [mode, setMode] = useState('epic'); const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  // Sprints an epic shows: those inside its dates, plus any that already deliver one of its requirements.
+  const sprintsIn = (e: any) => m.sprints.filter((x: any) => covers(e, x) || d.reqsOf(e).some((r: any) => r.sprint_id === x.id));
+  // Open the project and its epics, and the active sprint inside each epic.
   const defaults = useMemo(() => {
-    const s = new Set<string>(['p']); const sp = m.sprints.find((x: any) => x.status === 'active');
-    if (sp) { s.add('s' + sp.id); d.epicsOf(sp).forEach((e: any) => { s.add('e' + e.id); s.add(`e${e.id}-s${sp.id}`); }); } return s;
+    const s = new Set<string>(['p', ...m.epics.map((e: any) => 'e' + e.id)]); const sp = m.sprints.find((x: any) => x.status === 'active');
+    if (sp) m.epics.forEach((e: any) => s.add(`e${e.id}-s${sp.id}`));
+    return s;
   }, [m]);
   const cur: Set<string> = exp ?? defaults;
   const toggle = (id: string) => { const n = new Set(cur); n.has(id) ? n.delete(id) : n.add(id); setExp(n); };
-  const everything = () => new Set<string>(['p', ...m.sprints.map((x: any) => 's' + x.id), ...m.epics.map((x: any) => 'e' + x.id), ...m.sprints.flatMap((x: any) => d.epicsOf(x).map((e: any) => `e${e.id}-s${x.id}`)), ...m.reqs.map((x: any) => 'r' + x.id), ...m.testScenarios.map((x: any) => 'c' + x.id)]);
+  const everything = () => new Set<string>(['p', ...m.epics.map((x: any) => 'e' + x.id), ...m.epics.flatMap((e: any) => [`e${e.id}-b`, ...sprintsIn(e).map((x: any) => `e${e.id}-s${x.id}`)]), ...m.reqs.map((x: any) => 'r' + x.id), ...m.testScenarios.map((x: any) => 'c' + x.id)]);
 
   const N = (id: string, card: ReactNode, kids: () => ReactNode[]) => {
     const ks = kids(); const open = cur.has(id);
@@ -251,21 +255,21 @@ function Tree() {
   const scenarios = (r: any) => d.scenariosOf(r).map((scenario: any) => N('c' + scenario.id,
     <Card to={`/test-scenarios#${scenario.id}`}><div className="font-medium">{scenario.title}</div><div className="text-xs text-mute">{scenario.unitTests.length} unit tests</div></Card>,
     () => scenario.unitTests.map((test: any) => <Card key={test.id} to={`/unit-tests/${test.id}`}><div className="font-medium">{test.title}</div><code className="block truncate text-xs text-mute">{test.junitId}</code><Badge s={test.status || 'waiting'} /></Card>)));
-  const reqs = (list: any[]) => list.map((r: any) => N('r' + r.id, <Card to={`/r/${r.id}`}><div className="font-medium">{r.code}: {r.title}</div><div className="text-xs text-mute">{by(m.sprints, r.sprint_id)?.name ?? 'Not planned'}</div><Badge s={d.reqSt(r)} /></Card>, () => scenarios(r)));
-  // In sprint mode an epic appears once per sprint and only lists that sprint's requirements, so its node key includes the sprint.
-  const epic = (e: any, inSprint?: any) => { const list = inSprint ? d.reqsOf(e).filter((r: any) => r.sprint_id === inSprint.id) : d.reqsOf(e);
-    return N('e' + e.id + (inSprint ? '-s' + inSprint.id : ''), <Card to={`/e/${e.id}`}><div className="font-medium">{e.code}: {e.title}</div>
-      <div className="text-xs text-mute">{dates(e)}</div><div className="text-xs text-mute">{list.length} requirements{!inSprint && ` · ${d.sprintsOf(e).length} sprints`}</div><Counts c={d.statReqs(list)} /></Card>, () => reqs(list)); };
-  const sprint = (s: any) => N('s' + s.id, <Card to={`/s/${s.id}`} cls={s.status === 'active' ? 'border-brand' : ''}><div className="flex justify-between font-medium">{s.name}{s.status === 'active' && <Badge s="active" />}</div>
-    <div className="text-xs text-mute">{dates(s)}</div><Counts c={d.statSprint(s)} /></Card>, () => d.epicsOf(s).map((e: any) => epic(e, s)));
+  // Epic -> the sprints inside its dates -> the requirements of that epic planned into the sprint -> scenarios -> unit tests.
+  const reqs = (list: any[]) => list.map((r: any) => N('r' + r.id, <Card to={`/r/${r.id}`}><div className="font-medium">{r.code}: {r.title}</div><Badge s={d.reqSt(r)} /></Card>, () => scenarios(r)));
+  const epic = (e: any) => { const all = d.reqsOf(e); const unplanned = all.filter((r: any) => !r.sprint_id);
+    const sprintNode = (x: any) => { const list = all.filter((r: any) => r.sprint_id === x.id);
+      return N(`e${e.id}-s${x.id}`, <Card to={`/s/${x.id}`} cls={x.status === 'active' ? 'border-brand' : ''}><div className="flex justify-between font-medium">{x.name}{x.status === 'active' && <Badge s="active" />}</div>
+        <div className="text-xs text-mute">{dates(x)} · {list.length} requirements</div><Counts c={d.statReqs(list)} /></Card>, () => reqs(list)); };
+    return N('e' + e.id, <Card to={`/e/${e.id}`}><div className="font-medium">{e.code}: {e.title}</div>
+      <div className="text-xs text-mute">{dates(e)}</div><div className="text-xs text-mute">{all.length} requirements · {sprintsIn(e).length} sprints</div><Counts c={d.statReqs(all)} /></Card>,
+      () => [...sprintsIn(e).map(sprintNode), ...(unplanned.length ? [N(`e${e.id}-b`, <div className="card block w-60 border-dashed p-3 text-sm text-mute">Not planned in a sprint yet · {unplanned.length} requirements</div>, () => reqs(unplanned))] : [])]); };
   const root = N('p', <Link to="/project" className="block w-64 rounded-xl bg-brand text-white p-4 font-semibold">{project.name}<div className="text-xs font-normal opacity-90">{PROJECT_STATUS[project.status]}</div></Link>,
-    () => mode === 'epic' ? m.epics.map((e: any) => epic(e)) : m.sprints.map(sprint));
+    () => m.epics.map((e: any) => epic(e)));
 
   return (
     <Page crumbs={[['Overview', '/'], ['Traceability Tree']]} title="Traceability Tree"
       actions={<>
-        <div className="flex border border-line rounded-lg overflow-hidden text-sm" role="group" aria-label="View mode">
-          {[['epic', 'By Epic'], ['sprint', 'By Sprint']].map(([k, l]) => <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={`px-3 py-1.5 ${mode === k ? 'bg-mint text-brand font-medium' : 'bg-white'}`}>{l}</button>)}</div>
         <button className="btn" onClick={() => setExp(everything())}>Expand all</button><button className="btn" onClick={() => setExp(new Set(['p']))}>Collapse all</button>
         <button className="btn" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(.4, z - .1))}><ZoomOut size={14} /></button>
         <button className="btn" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(1.2, z + .1))}><ZoomIn size={14} /></button></>}>
@@ -374,7 +378,7 @@ function SprintD() {
     actions={can('manage') && <button className="btn text-[#EF4444] disabled:cursor-not-allowed disabled:opacity-40" disabled={reqs.length > 0} title={reqs.length ? 'Remove this sprint’s requirements from it first.' : undefined} onClick={async () => {
       if (confirm(`Delete ${s.name}? The sprint must have no requirements.`) && await act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted')) nav('/sprints');
     }}><Trash2 size={14} />Delete sprint</button>}>
-    <Section title="Sprint information"><div className="grid grid-cols-4 gap-4 mb-4"><Meta k="Dates" v={dates(s)} /><Meta k="Epics" v={eps.length} /><Meta k="Requirements" v={reqs.length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
+    <Section title="Sprint information"><div className="grid grid-cols-4 gap-4 mb-4"><Meta k="Dates" v={dates(s)} /><Meta k="Epics involved" v={eps.length} /><Meta k="Requirements" v={reqs.length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
       <p className="text-sm mb-1"><b>Goal:</b> {s.goal || '—'}</p>
       <p className="text-sm mb-3"><b>Epics covering these dates:</b> {covering.length ? covering.map((e: any, i: number) => <span key={e.id}>{i > 0 && ', '}<Link className="text-brand" to={`/e/${e.id}`}>{e.code}</Link></span>) : <span className="text-mute">none — create or extend an epic that covers {dates(s)}</span>}</p>
       <Bar c={c} /><Counts c={c} /></Section>
