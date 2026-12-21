@@ -156,7 +156,10 @@ export const Bar = ({ c }: { c: any }) => {
   return <div className="flex h-1.5 rounded-full overflow-hidden bg-slate-100" title={`${c.passed} passed, ${c.failed} failed, ${c.waiting} waiting`}>
     <i style={{ width: `${c.passed / t * 100}%`, background: '#10B981' }} /><i style={{ width: `${c.failed / t * 100}%`, background: '#EF4444' }} /><i style={{ width: `${c.waiting / t * 100}%`, background: '#F59E0B' }} /></div>;
 };
-export const Counts = ({ c }: { c: any }) => <span className="text-xs text-mute"><b className="text-[#10B981]">{c.passed}</b> passed · <b className="text-[#EF4444]">{c.failed}</b> failed · <b className="text-[#F59E0B]">{c.waiting}</b> waiting</span>;
+// The counts come from the registered unit tests, so with none a row of zeros would only look like a fault.
+export const Counts = ({ c }: { c: any }) => c.passed + c.failed + c.waiting === 0
+  ? <span className="text-xs text-mute">No unit tests yet</span>
+  : <span className="text-xs text-mute"><b className="text-[#10B981]">{c.passed}</b> passed · <b className="text-[#EF4444]">{c.failed}</b> failed · <b className="text-[#F59E0B]">{c.waiting}</b> waiting</span>;
 export const pct = (c: any) => { const t = c.passed + c.failed + c.waiting; return t ? Math.round(c.passed / t * 100) : 0; };
 export const Empty = ({ children }: { children: ReactNode }) => <div className="card p-8 text-center text-sm text-mute">{children}</div>;
 
