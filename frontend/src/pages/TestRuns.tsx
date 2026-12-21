@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, Badge, Empty, Page, useApp } from '../lib';
 
@@ -10,9 +10,17 @@ const showDate = (value?: string | null) => value ? new Date(value).toLocaleStri
 
 /** Lists persisted automated JUnit executions and refreshes queued or running results. */
 export default function TestRuns() {
-  const { pid, uid } = useApp();
+  const { pid, uid, refreshModel } = useApp();
   const [rows, setRows] = useState<TestRun[] | null>(null);
   const [error, setError] = useState('');
+  // When a run finishes, reload the project so the tree, counts and badges pick up the new results.
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (!rows) return;
+    const now = rows.some(run => active(run.status));
+    if (wasActive.current && !now) refreshModel();
+    wasActive.current = now;
+  }, [rows, refreshModel]);
   const refresh = useCallback(() => api(`/projects/${pid}/test-runs`, uid).then(setRows).catch((e: Error) => setError(e.message)), [pid, uid]);
   useEffect(() => { refresh(); const timer = window.setInterval(refresh, 2500); return () => window.clearInterval(timer); }, [refresh]);
   return <Page crumbs={[["Overview", "/"], ['Test Runs']]} title="Test Runs">
@@ -26,8 +34,11 @@ export default function TestRuns() {
 
 /** Shows execution timing, build diagnostics, and JUnit's result for each selected test. */
 export function TestRunDetail() {
-  const { id } = useParams(); const { uid } = useApp();
+  const { id } = useParams(); const { uid, refreshModel } = useApp();
   const [run, setRun] = useState<TestRun | null>(null); const [error, setError] = useState('');
+  // Reload the project once this run has its final result, so statuses elsewhere in the app update.
+  const finishedStatus = run && !active(run.status) ? run.status : null;
+  useEffect(() => { if (finishedStatus) refreshModel(); }, [finishedStatus, refreshModel]);
   const refresh = useCallback(() => api(`/test-runs/${id}`, uid).then(setRun).catch((e: Error) => setError(e.message)), [id, uid]);
   useEffect(() => { refresh(); const timer = window.setInterval(refresh, 2000); return () => window.clearInterval(timer); }, [refresh]);
   if (error) return <Page crumbs={[["Overview", "/"], ['Test Runs', '/runs']]} title="Run unavailable"><Empty>{error}</Empty></Page>;
