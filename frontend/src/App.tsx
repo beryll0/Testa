@@ -161,7 +161,7 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="relative">
             <button aria-haspopup="menu" aria-expanded={projectMenu} onClick={() => setProjectMenu(v => !v)} className="flex items-center gap-2 text-sm border border-line rounded-lg px-2 py-1.5 bg-white hover:border-brand">
               <i className="w-2 h-2 rounded-full bg-brand" />
-              <span className="max-w-48 truncate">{project?.name ?? 'Select project'}</span>
+              <span className="max-w-32 truncate xl:max-w-48">{project?.name ?? 'Select project'}</span>
               <span className="text-xs text-brand">{PROJECT_STATUS[project?.status] ?? ''}</span>
             </button>
             {projectMenu && <div role="menu" className="absolute left-0 top-11 z-50 w-72 card p-2 shadow-lg">
@@ -176,12 +176,12 @@ function Shell({ children }: { children: ReactNode }) {
               </div>}
             </div>}
           </div>
-          <nav className="flex min-w-0 flex-1 justify-center gap-0.5">
+          <nav className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto">
             <NavLink to="/" end className={link}>Overview</NavLink><NavLink to="/tree" className={link}>Traceability Tree</NavLink>
             <NavLink to="/epics" className={link}>Epics</NavLink><NavLink to="/sprints" className={link}>Sprints</NavLink><NavLink to="/requirements" className={link}>Requirements</NavLink><NavLink to="/test-scenarios" className={link}>Test Scenarios</NavLink><NavLink to="/test-cases" className={link}>Unit Tests</NavLink><NavLink to="/runs" className={link}>Test Runs</NavLink>
           </nav>
           {isAdmin && <NavLink to="/users" aria-label="Users" title="Manage users" className={({ isActive }: any) => `grid h-8 w-8 shrink-0 place-items-center rounded-full ${isActive ? 'bg-mint text-brand' : 'text-mute hover:bg-slate-100 hover:text-ink'}`}><UsersIcon size={16} /></NavLink>}
-          <span className="whitespace-nowrap text-sm text-mute">Role: {role}</span>
+          <span className="hidden whitespace-nowrap text-sm text-mute 2xl:inline">Role: {role}</span>
           <UserMenu name={me?.name ?? ''} email={me?.email ?? ''} role={role} onLogout={logout} />
         </div>
       </header>
