@@ -15,6 +15,11 @@ const by = (a: any[], id: any) => a.find(x => x.id == id);
 const NF = () => <Page crumbs={[['Overview', '/']]} title="Not found"><Empty>This item no longer exists. <Link className="text-brand" to="/">Back to overview</Link></Empty></Page>;
 const dates = (s: any) => `${s.start_date} → ${s.end_date}`;
 const lines = (t: string) => (t || '').split('\n').filter(Boolean);
+/** An epic covers a sprint when the sprint's dates lie completely inside the epic's dates (ISO dates compare as text). */
+const covers = (e: any, s: any) => !e.start_date || !e.end_date || (e.start_date <= s.start_date && s.end_date <= e.end_date);
+/** The fields PUT /requirements/{id} needs, with the sprint replaced (null takes the requirement out of its sprint). */
+const reqPayload = (r: any, sprintId: number | null) => ({ title: r.title, description: r.description, priority: r.priority, criteria: r.criteria, sprint_id: sprintId });
+const sprintChoice = (v: any) => (v ? Number(v) : null);
 
 function Login() {
   const { setUid, fatal } = useApp();
@@ -196,7 +201,7 @@ function Overview() {
     ['Active Sprint', sp?.name ?? 'None', sp ? `/s/${sp.id}` : '/sprints'], ['Unit Tests', `${m.unitTests.length} registered`, '/test-cases'],
     ['JUnit Results', 'Runner not connected', '/runs'], ['Test Status', all.failed ? 'Failures recorded' : all.waiting ? 'Awaiting execution' : 'No unit tests', '/tree'],
   ];
-  const reqs = sp ? d.epicsOf(sp).flatMap((e: any) => d.reqsOf(e).map((r: any) => ({ r, e }))).slice(0, 4) : [];
+  const reqs = sp ? d.reqsInSprint(sp).slice(0, 4).map((r: any) => ({ r, e: by(m.epics, r.epic_id) })) : [];
   return (
     <Page crumbs={[['Overview']]} title={project.name} badge={<Badge s={project.status} />}>
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-8">
@@ -223,14 +228,14 @@ function Overview() {
 // ---------- Traceability tree ----------
 function Tree() {
   const { model: m, d, exp, setExp, project } = useApp();
-  const [mode, setMode] = useState('sprint'); const [zoom, setZoom] = useState(1);
+  const [mode, setMode] = useState('epic'); const [zoom, setZoom] = useState(1);
   const defaults = useMemo(() => {
     const s = new Set<string>(['p']); const sp = m.sprints.find((x: any) => x.status === 'active');
-    if (sp) { s.add('s' + sp.id); d.epicsOf(sp).forEach((e: any) => s.add('e' + e.id)); } return s;
+    if (sp) { s.add('s' + sp.id); d.epicsOf(sp).forEach((e: any) => { s.add('e' + e.id); s.add(`e${e.id}-s${sp.id}`); }); } return s;
   }, [m]);
   const cur: Set<string> = exp ?? defaults;
   const toggle = (id: string) => { const n = new Set(cur); n.has(id) ? n.delete(id) : n.add(id); setExp(n); };
-  const everything = () => new Set<string>(['p', ...m.sprints.map((x: any) => 's' + x.id), ...m.epics.map((x: any) => 'e' + x.id), ...m.reqs.map((x: any) => 'r' + x.id), ...m.testScenarios.map((x: any) => 'c' + x.id)]);
+  const everything = () => new Set<string>(['p', ...m.sprints.map((x: any) => 's' + x.id), ...m.epics.map((x: any) => 'e' + x.id), ...m.sprints.flatMap((x: any) => d.epicsOf(x).map((e: any) => `e${e.id}-s${x.id}`)), ...m.reqs.map((x: any) => 'r' + x.id), ...m.testScenarios.map((x: any) => 'c' + x.id)]);
 
   const N = (id: string, card: ReactNode, kids: () => ReactNode[]) => {
     const ks = kids(); const open = cur.has(id);
@@ -246,19 +251,21 @@ function Tree() {
   const scenarios = (r: any) => d.scenariosOf(r).map((scenario: any) => N('c' + scenario.id,
     <Card to={`/test-scenarios#${scenario.id}`}><div className="font-medium">{scenario.title}</div><div className="text-xs text-mute">{scenario.unitTests.length} unit tests</div></Card>,
     () => scenario.unitTests.map((test: any) => <Card key={test.id} to={`/unit-tests/${test.id}`}><div className="font-medium">{test.title}</div><code className="block truncate text-xs text-mute">{test.junitId}</code><Badge s={test.status || 'waiting'} /></Card>)));
-  const reqs = (e: any) => d.reqsOf(e).map((r: any) => N('r' + r.id, <Card to={`/r/${r.id}`}><div className="font-medium">{r.code}: {r.title}</div><Badge s={d.reqSt(r)} /></Card>, () => scenarios(r)));
-  const epic = (e: any, withSprint = false) => N('e' + e.id, <Card to={`/e/${e.id}`}><div className="font-medium">{e.code}: {e.title}</div>
-    <div className="text-xs text-mute">{d.reqsOf(e).length} requirements{withSprint && e.sprint_id ? ` · ${by(m.sprints, e.sprint_id).name}` : ''}</div><Counts c={d.statEpic(e)} /></Card>, () => reqs(e));
+  const reqs = (list: any[]) => list.map((r: any) => N('r' + r.id, <Card to={`/r/${r.id}`}><div className="font-medium">{r.code}: {r.title}</div><div className="text-xs text-mute">{by(m.sprints, r.sprint_id)?.name ?? 'Not planned'}</div><Badge s={d.reqSt(r)} /></Card>, () => scenarios(r)));
+  // In sprint mode an epic appears once per sprint and only lists that sprint's requirements, so its node key includes the sprint.
+  const epic = (e: any, inSprint?: any) => { const list = inSprint ? d.reqsOf(e).filter((r: any) => r.sprint_id === inSprint.id) : d.reqsOf(e);
+    return N('e' + e.id + (inSprint ? '-s' + inSprint.id : ''), <Card to={`/e/${e.id}`}><div className="font-medium">{e.code}: {e.title}</div>
+      <div className="text-xs text-mute">{dates(e)}</div><div className="text-xs text-mute">{list.length} requirements{!inSprint && ` · ${d.sprintsOf(e).length} sprints`}</div><Counts c={d.statReqs(list)} /></Card>, () => reqs(list)); };
   const sprint = (s: any) => N('s' + s.id, <Card to={`/s/${s.id}`} cls={s.status === 'active' ? 'border-brand' : ''}><div className="flex justify-between font-medium">{s.name}{s.status === 'active' && <Badge s="active" />}</div>
-    <div className="text-xs text-mute">{dates(s)}</div><Counts c={d.statSprint(s)} /></Card>, () => d.epicsOf(s).map((e: any) => epic(e)));
+    <div className="text-xs text-mute">{dates(s)}</div><Counts c={d.statSprint(s)} /></Card>, () => d.epicsOf(s).map((e: any) => epic(e, s)));
   const root = N('p', <Link to="/project" className="block w-64 rounded-xl bg-brand text-white p-4 font-semibold">{project.name}<div className="text-xs font-normal opacity-90">{PROJECT_STATUS[project.status]}</div></Link>,
-    () => mode === 'sprint' ? m.sprints.map(sprint) : m.epics.map((e: any) => epic(e, true)));
+    () => mode === 'epic' ? m.epics.map((e: any) => epic(e)) : m.sprints.map(sprint));
 
   return (
     <Page crumbs={[['Overview', '/'], ['Traceability Tree']]} title="Traceability Tree"
       actions={<>
         <div className="flex border border-line rounded-lg overflow-hidden text-sm" role="group" aria-label="View mode">
-          {[['sprint', 'By Sprint'], ['epic', 'By Epic']].map(([k, l]) => <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={`px-3 py-1.5 ${mode === k ? 'bg-mint text-brand font-medium' : 'bg-white'}`}>{l}</button>)}</div>
+          {[['epic', 'By Epic'], ['sprint', 'By Sprint']].map(([k, l]) => <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={`px-3 py-1.5 ${mode === k ? 'bg-mint text-brand font-medium' : 'bg-white'}`}>{l}</button>)}</div>
         <button className="btn" onClick={() => setExp(everything())}>Expand all</button><button className="btn" onClick={() => setExp(new Set(['p']))}>Collapse all</button>
         <button className="btn" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(.4, z - .1))}><ZoomOut size={14} /></button>
         <button className="btn" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(1.2, z + .1))}><ZoomIn size={14} /></button></>}>
@@ -279,7 +286,7 @@ function Requirements() {
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   const rows = m.reqs.filter((r: any) => {
     const e = by(m.epics, r.epic_id);
-    return (`${r.code} ${r.title}`.toLowerCase().includes(f.q.toLowerCase())) && (!f.epic || e.id == f.epic) && (!f.sprint || e.sprint_id == f.sprint)
+    return (`${r.code} ${r.title}`.toLowerCase().includes(f.q.toLowerCase())) && (!f.epic || e.id == f.epic) && (!f.sprint || r.sprint_id == f.sprint)
       && (!f.priority || r.priority === f.priority) && (!f.status || d.reqSt(r) === f.status);
   });
   const sel = (k: string, opts: any[]) => <select aria-label={k} className="input w-auto" value={f[k]} onChange={set(k)}>{opts.map(o => <option key={o[0]} value={o[0]}>{o[1]}</option>)}</select>;
@@ -296,12 +303,14 @@ function Requirements() {
           <div key={r.id} className="p-3 grid grid-cols-12 gap-2 items-center text-sm">
             <Link to={`/r/${r.id}`} className="col-span-4 font-medium hover:text-brand">{r.code}: {r.title}</Link>
             <Link to={`/e/${e.id}`} className="col-span-2 text-mute hover:text-brand">{e.code}</Link>
-            <span className="col-span-2 text-mute">{by(m.sprints, e.sprint_id)?.name ?? '—'}</span><span className="col-span-1">{r.priority}</span>
+            <span className="col-span-2 text-mute">{by(m.sprints, r.sprint_id)?.name ?? '—'}</span><span className="col-span-1">{r.priority}</span>
             <span className="col-span-2"><Badge s={d.reqSt(r)} /></span><span className="col-span-1 text-mute text-xs">{d.unitTestsOf(r).length} unit tests</span>
           </div>); })}</div>}
-      {can('manage') && <div className="card p-5"><h2 className="font-semibold mb-3">New requirement</h2>
-        <Form label="Create requirement" submit={(v: any) => act(() => api(`/projects/${pid}/requirements`, uid, 'POST', v), 'Requirement created')} fields={[
-          { name: 'title', label: 'Title', required: true }, { name: 'epic_id', label: 'Epic', type: 'select', options: m.epics.map((e: any) => [e.id, `${e.code} ${e.title}`]) },
+      {can('manage') && !m.epics.length && <Empty>Create an epic first. Every requirement belongs to an epic.</Empty>}
+      {can('manage') && m.epics.length > 0 && <div className="card p-5"><h2 className="font-semibold mb-3">New requirement</h2>
+        <Form label="Create requirement" submit={(v: any) => act(() => api(`/projects/${pid}/requirements`, uid, 'POST', { ...v, sprint_id: sprintChoice(v.sprint_id) }), 'Requirement created')} fields={[
+          { name: 'title', label: 'Title', required: true }, { name: 'epic_id', label: 'Epic', type: 'select', required: true, options: m.epics.map((e: any) => [e.id, `${e.code} ${e.title} (${dates(e)})`]) },
+          { name: 'sprint_id', label: 'Sprint (optional, must be inside the epic’s dates)', type: 'select', defaultValue: '', options: [['', 'Not planned yet'], ...m.sprints.map((x: any) => [x.id, `${x.name} (${dates(x)})`])] },
           { name: 'priority', label: 'Priority', type: 'select', defaultValue: 'Medium', options: ['High', 'Medium', 'Low'].map(x => [x, x]) },
           { name: 'description', label: 'Description', type: 'textarea' }, { name: 'criteria', label: 'Acceptance criteria (one per line)', type: 'textarea' }]} /></div>}
     </Page>
@@ -355,22 +364,30 @@ function ProjectD() {
 }
 
 function SprintD() {
-  const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid, pid, project } = useApp();
+  const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid } = useApp();
   const s = by(m.sprints, id); if (!s) return <NF />; const c = d.statSprint(s);
-  const eps = d.epicsOf(s);
+  const eps = d.epicsOf(s); const reqs = d.reqsInSprint(s);
+  // Unplanned requirements whose epic dates cover this sprint can be added here.
+  const candidates = m.reqs.filter((r: any) => !r.sprint_id && covers(by(m.epics, r.epic_id), s));
+  const covering = m.epics.filter((e: any) => covers(e, s));
   return <Page crumbs={[['Overview', '/'], ['Sprints', '/sprints'], [s.name]]} title={s.name} badge={<Badge s={s.status} />}
-    actions={can('manage') && <button className="btn text-[#EF4444] disabled:cursor-not-allowed disabled:opacity-40" disabled={eps.length > 0} title={eps.length ? 'Move or delete this sprint’s epics first.' : undefined} onClick={async () => {
-      if (confirm(`Delete ${s.name}? The sprint must have no epics.`) && await act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted')) nav('/sprints');
+    actions={can('manage') && <button className="btn text-[#EF4444] disabled:cursor-not-allowed disabled:opacity-40" disabled={reqs.length > 0} title={reqs.length ? 'Remove this sprint’s requirements from it first.' : undefined} onClick={async () => {
+      if (confirm(`Delete ${s.name}? The sprint must have no requirements.`) && await act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted')) nav('/sprints');
     }}><Trash2 size={14} />Delete sprint</button>}>
-    <Section title="Sprint information"><div className="grid grid-cols-4 gap-4 mb-4"><Meta k="Dates" v={dates(s)} /><Meta k="Epics" v={eps.length} /><Meta k="Requirements" v={eps.flatMap(d.reqsOf).length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
-      <p className="text-sm mb-1"><b>Goal:</b> {s.goal || '—'}</p><Bar c={c} /><Counts c={c} /></Section>
-    <Section title="Epics and requirements">{!eps.length ? <p className="text-sm text-mute">No epics in this sprint.</p> : eps.map((e: any) => <div key={e.id} className="mb-3">
+    <Section title="Sprint information"><div className="grid grid-cols-4 gap-4 mb-4"><Meta k="Dates" v={dates(s)} /><Meta k="Epics" v={eps.length} /><Meta k="Requirements" v={reqs.length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
+      <p className="text-sm mb-1"><b>Goal:</b> {s.goal || '—'}</p>
+      <p className="text-sm mb-3"><b>Epics covering these dates:</b> {covering.length ? covering.map((e: any, i: number) => <span key={e.id}>{i > 0 && ', '}<Link className="text-brand" to={`/e/${e.id}`}>{e.code}</Link></span>) : <span className="text-mute">none — create or extend an epic that covers {dates(s)}</span>}</p>
+      <Bar c={c} /><Counts c={c} /></Section>
+    <Section title="Requirements in this sprint">{!reqs.length ? <p className="text-sm text-mute">No requirements are planned into this sprint.</p> : eps.map((e: any) => <div key={e.id} className="mb-3">
       <Link to={`/e/${e.id}`} className="font-medium hover:text-brand">{e.code}: {e.title}</Link>
-      {d.reqsOf(e).map((r: any) => <div key={r.id} className="flex justify-between text-sm pl-4 py-1"><Link to={`/r/${r.id}`} className="hover:text-brand">{r.code}: {r.title}</Link><Badge s={d.reqSt(r)} /></div>)}</div>)}</Section>
+      {reqs.filter((r: any) => r.epic_id === e.id).map((r: any) => <div key={r.id} className="flex items-center justify-between gap-3 text-sm pl-4 py-1"><Link to={`/r/${r.id}`} className="hover:text-brand">{r.code}: {r.title}</Link>
+        <span className="flex items-center gap-2"><Badge s={d.reqSt(r)} />{can('manage') && <button className="btn" onClick={() => act(() => api(`/requirements/${r.id}`, uid, 'PUT', reqPayload(r, null)), 'Requirement removed from sprint')}>Remove</button>}</span></div>)}</div>)}</Section>
     {can('manage') && <>
-      <Section title="Edit sprint"><Form label="Save sprint" submit={(v: any) => act(() => api(`/sprints/${s.id}`, uid, 'PUT', v), 'Sprint saved')} fields={sprintFields(s)} /></Section>
-      <Section title="Add epic"><Form label="Add epic" submit={(v: any) => act(() => api(`/projects/${pid}/epics`, uid, 'POST', { ...v, sprint_id: s.id }), 'Epic created')}
-        fields={[{ name: 'title', label: 'Title', required: true }, { name: 'description', label: 'Description' }]} /></Section></>}
+      <Section title="Add a requirement to this sprint">{candidates.length
+        ? <Form label="Add to sprint" submit={(v: any) => { const r = by(m.reqs, v.requirement_id); return act(() => api(`/requirements/${r.id}`, uid, 'PUT', reqPayload(r, s.id)), 'Requirement added to sprint'); }}
+          fields={[{ name: 'requirement_id', label: 'Requirement', type: 'select', required: true, options: candidates.map((r: any) => [r.id, `${r.code}: ${r.title} (${by(m.epics, r.epic_id).code})`]) }]} />
+        : <p className="text-sm text-mute">No unplanned requirements belong to an epic that covers this sprint’s dates.</p>}</Section>
+      <Section title="Edit sprint"><Form key={s.start_date + s.end_date + s.name} label="Save sprint" submit={(v: any) => act(() => api(`/sprints/${s.id}`, uid, 'PUT', v), 'Sprint saved')} fields={sprintFields(s)} /></Section></>}
   </Page>;
 }
 const sprintFields = (s: any = {}) => [
@@ -382,50 +399,50 @@ function Sprints() {
   const { model: m, d, can, act, uid, pid } = useApp();
   return <Page crumbs={[['Overview', '/'], ['Sprints']]} title="Sprints">
     {!m.sprints.length ? <Empty>No sprints yet.</Empty> : <div className="grid md:grid-cols-2 gap-4 mb-8">{m.sprints.map((s: any) => { const c = d.statSprint(s); return (
-      <div key={s.id} className="card p-4 hover:border-brand"><div className="flex justify-between font-medium"><Link to={`/s/${s.id}`} className="hover:text-brand">{s.name}</Link><div className="flex items-center gap-2"><Badge s={s.status} />{can('manage') && <button aria-label={`Delete ${s.name}`} title={d.epicsOf(s).length ? 'Move or delete this sprint’s epics first.' : 'Delete sprint'} disabled={d.epicsOf(s).length > 0} className="text-[#EF4444] hover:bg-red-50 rounded p-1 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => {
-        if (confirm(`Delete ${s.name}? The sprint must have no epics.`)) act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted');
+      <div key={s.id} className="card p-4 hover:border-brand"><div className="flex justify-between font-medium"><Link to={`/s/${s.id}`} className="hover:text-brand">{s.name}</Link><div className="flex items-center gap-2"><Badge s={s.status} />{can('manage') && <button aria-label={`Delete ${s.name}`} title={d.reqsInSprint(s).length ? 'Remove this sprint’s requirements from it first.' : 'Delete sprint'} disabled={d.reqsInSprint(s).length > 0} className="text-[#EF4444] hover:bg-red-50 rounded p-1 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => {
+        if (confirm(`Delete ${s.name}? The sprint must have no requirements.`)) act(() => api(`/sprints/${s.id}`, uid, 'DELETE'), 'Sprint deleted');
       }}><Trash2 size={14} /></button>}</div></div>
-        <Link to={`/s/${s.id}`} className="block"><div className="text-xs text-mute mb-2 mt-1">{dates(s)} · {d.epicsOf(s).length} epics</div><p className="text-sm mb-3">{s.goal}</p><Bar c={c} /><Counts c={c} /></Link></div>); })}</div>}
+        <Link to={`/s/${s.id}`} className="block"><div className="text-xs text-mute mb-2 mt-1">{dates(s)} · {d.epicsOf(s).length} epics · {d.reqsInSprint(s).length} requirements</div><p className="text-sm mb-3">{s.goal}</p><Bar c={c} /><Counts c={c} /></Link></div>); })}</div>}
     {can('manage') && <Section title="New sprint"><Form label="Create sprint" submit={(v: any) => act(() => api(`/projects/${pid}/sprints`, uid, 'POST', v), 'Sprint created')} fields={sprintFields()} /></Section>}
   </Page>;
 }
 
+const epicFields = (e: any = {}) => [
+  { name: 'title', label: 'Title', required: true, defaultValue: e.title },
+  { name: 'start_date', label: 'Start date', type: 'date', required: true, defaultValue: e.start_date }, { name: 'end_date', label: 'End date', type: 'date', required: true, defaultValue: e.end_date },
+  { name: 'description', label: 'Description', type: 'textarea', defaultValue: e.description }];
+
 function Epics() {
   const { model: m, d, can, act, uid, pid } = useApp();
-  const [sprint, setSprint] = useState(''); const [q, setQ] = useState('');
-  const rows = m.epics.filter((e: any) => (!sprint || (sprint === 'none' ? !e.sprint_id : e.sprint_id == sprint)) && `${e.code} ${e.title}`.toLowerCase().includes(q.toLowerCase()));
+  const [q, setQ] = useState('');
+  const rows = m.epics.filter((e: any) => `${e.code} ${e.title}`.toLowerCase().includes(q.toLowerCase()));
   return <Page crumbs={[['Overview', '/'], ['Epics']]} title="Epics">
     <div className="flex flex-wrap gap-2 mb-4">
-      <input aria-label="Search" placeholder="Search by ID or title" className="input w-64" value={q} onChange={e => setQ(e.target.value)} />
-      <select aria-label="Sprint" className="input w-auto" value={sprint} onChange={e => setSprint(e.target.value)}>
-        <option value="">All sprints</option>{m.sprints.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
-    {!rows.length ? <Empty>No epics match. {can('manage') ? 'Create one below.' : ''}</Empty> : <div className="grid md:grid-cols-2 gap-4 mb-8">{rows.map((e: any) => { const c = d.statEpic(e); const sp = by(m.sprints, e.sprint_id); return (
+      <input aria-label="Search" placeholder="Search by ID or title" className="input w-64" value={q} onChange={e => setQ(e.target.value)} /></div>
+    {!rows.length ? <Empty>No epics match. {can('manage') ? 'Create one below.' : ''}</Empty> : <div className="grid md:grid-cols-2 gap-4 mb-8">{rows.map((e: any) => { const c = d.statEpic(e); return (
       <Link key={e.id} to={`/e/${e.id}`} className="card p-4 hover:border-brand block">
-        <div className="flex justify-between gap-2 font-medium"><span>{e.code}: {e.title}</span>{sp && <Badge s={sp.status} />}</div>
-        <div className="text-xs text-mute mb-2">{sp ? sp.name : 'Unassigned'} · {d.reqsOf(e).length} requirements</div>
+        <div className="flex justify-between gap-2 font-medium"><span>{e.code}: {e.title}</span></div>
+        <div className="text-xs text-mute mb-2">{dates(e)} · {d.reqsOf(e).length} requirements · {d.sprintsOf(e).length} sprints</div>
         <p className="text-sm mb-3 line-clamp-2">{e.description}</p><Bar c={c} /><Counts c={c} /></Link>); })}</div>}
-    {can('manage') && m.sprints.length > 0 && <Section title="New epic"><Form label="Create epic" submit={(v: any) => act(() => api(`/projects/${pid}/epics`, uid, 'POST', v), 'Epic created')} fields={[
-      { name: 'title', label: 'Title', required: true },
-      { name: 'sprint_id', label: 'Sprint', type: 'select', required: true, defaultValue: m.sprints[0]?.id ?? '', options: m.sprints.map((x: any) => [x.id, x.name]) },
-      { name: 'description', label: 'Description', type: 'textarea' }]} /></Section>}
-    {can('manage') && !m.sprints.length && <Empty>Create a sprint before adding an epic. Every epic must belong to a sprint.</Empty>}
+    {can('manage') && <Section title="New epic"><p className="text-sm text-mute mb-3">An epic’s dates must cover every sprint that delivers its requirements.</p>
+      <Form label="Create epic" submit={(v: any) => act(() => api(`/projects/${pid}/epics`, uid, 'POST', v), 'Epic created')} fields={epicFields()} /></Section>}
   </Page>;
 }
 
 function EpicD() {
   const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid } = useApp();
-  const e = by(m.epics, id); if (!e) return <NF />; const s = by(m.sprints, e.sprint_id); const c = d.statEpic(e);
-  return <Page crumbs={[['Overview', '/'], ...(s ? [['Sprints', '/sprints'], [s.name, `/s/${s.id}`]] : [['Epics', '/epics']]), [e.code]]} title={`${e.code}: ${e.title}`}
+  const e = by(m.epics, id); if (!e) return <NF />; const c = d.statEpic(e);
+  const reqs = d.reqsOf(e); const inRange = m.sprints.filter((x: any) => covers(e, x));
+  return <Page crumbs={[['Overview', '/'], ['Epics', '/epics'], [e.code]]} title={`${e.code}: ${e.title}`}
     actions={can('manage') && <button className="btn text-[#EF4444]" onClick={async () => { if (confirm(`Delete ${e.code}? Its requirements and test scenarios will be deleted; registered unit tests will remain unassigned.`) && await act(() => api(`/epics/${e.id}`, uid, 'DELETE'), 'Epic deleted')) nav('/epics'); }}><Trash2 size={14} />Delete epic</button>}>
     <Section title="Epic"><p className="text-sm mb-4">{e.description || 'No description.'}</p>
-      <div className="grid grid-cols-3 gap-4 mb-4"><Meta k="Sprint" v={s ? <Link className="text-brand" to={`/s/${s.id}`}>{s.name}</Link> : 'Unassigned'} /><Meta k="Requirements" v={d.reqsOf(e).length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
+      <div className="grid grid-cols-4 gap-4 mb-4"><Meta k="Dates" v={dates(e)} /><Meta k="Sprints" v={inRange.length} /><Meta k="Requirements" v={reqs.length} /><Meta k="Progress" v={`${pct(c)}% passed`} /></div>
       <Bar c={c} /><Counts c={c} /></Section>
-    <Section title="Functional requirements">{d.reqsOf(e).map((r: any) => <div key={r.id} className="flex justify-between py-1.5 text-sm"><Link to={`/r/${r.id}`} className="hover:text-brand">{r.code}: {r.title}</Link><Badge s={d.reqSt(r)} /></div>)}
-      {!d.reqsOf(e).length && <p className="text-sm text-mute">No requirements yet.</p>}</Section>
-    {can('manage') && <Section title="Edit epic"><Form key={e.title + e.description + e.sprint_id} label="Save epic" submit={(v: any) => act(() => api(`/epics/${e.id}`, uid, 'PUT', v), 'Epic saved')} fields={[
-      { name: 'title', label: 'Title', required: true, defaultValue: e.title },
-      { name: 'sprint_id', label: 'Sprint', type: 'select', required: true, defaultValue: e.sprint_id, options: m.sprints.map((x: any) => [x.id, x.name]) },
-      { name: 'description', label: 'Description', type: 'textarea', defaultValue: e.description }]} /></Section>}
+    <Section title="Sprints inside this epic’s dates">{!inRange.length ? <p className="text-sm text-mute">No sprint falls inside {dates(e)} yet.</p> : inRange.map((x: any) => <div key={x.id} className="flex justify-between py-1.5 text-sm">
+      <Link to={`/s/${x.id}`} className="hover:text-brand">{x.name} <span className="text-mute">· {dates(x)}</span></Link><span className="text-mute">{reqs.filter((r: any) => r.sprint_id === x.id).length} of this epic’s requirements</span></div>)}</Section>
+    <Section title="Functional requirements">{reqs.map((r: any) => <div key={r.id} className="flex justify-between py-1.5 text-sm"><Link to={`/r/${r.id}`} className="hover:text-brand">{r.code}: {r.title} <span className="text-mute">· {by(m.sprints, r.sprint_id)?.name ?? 'Not planned'}</span></Link><Badge s={d.reqSt(r)} /></div>)}
+      {!reqs.length && <p className="text-sm text-mute">No requirements yet.</p>}</Section>
+    {can('manage') && <Section title="Edit epic"><Form key={e.title + e.description + e.start_date + e.end_date} label="Save epic" submit={(v: any) => act(() => api(`/epics/${e.id}`, uid, 'PUT', v), 'Epic saved')} fields={epicFields(e)} /></Section>}
   </Page>;
 }
 
@@ -436,7 +453,7 @@ function ReqD() {
     api(`/projects/${pid}/test-scenarios`, uid).then((items: any[]) => setScenarios(items.filter(item => item.requirementId === Number(id)))).catch(() => setScenarios([]));
   }, [id, pid, uid]);
   const r = by(m.reqs, id); if (!r) return <NF />;
-  const e = by(m.epics, r.epic_id); const s = by(m.sprints, e.sprint_id);
+  const e = by(m.epics, r.epic_id); const s = by(m.sprints, r.sprint_id);
   const testCount = scenarios.reduce((total, scenario) => total + scenario.unitTests.length, 0);
   const runRequirement = async () => {
     try {
@@ -457,8 +474,10 @@ function ReqD() {
       {!scenarios.length && <p className="mb-3 text-sm text-mute">No test scenarios are linked to this requirement yet.</p>}
       {can('author') && <Link className="btn btn-primary mt-3" to={`/test-scenarios?requirement=${r.id}`}><Plus size={14} />Create scenario for this requirement</Link>}
     </Section>
-    {can('manage') && <Section title="Edit requirement"><Form key={r.title + r.criteria + r.description} label="Save changes" submit={(v: any) => act(() => api(`/requirements/${r.id}`, uid, 'PUT', v), 'Requirement saved')} fields={[
-      { name: 'title', label: 'Title', defaultValue: r.title, required: true }, { name: 'priority', label: 'Priority', type: 'select', defaultValue: r.priority, options: ['High', 'Medium', 'Low'].map(x => [x, x]) },
+    {can('manage') && <Section title="Edit requirement"><Form key={r.title + r.criteria + r.description + r.sprint_id} label="Save changes" submit={(v: any) => act(() => api(`/requirements/${r.id}`, uid, 'PUT', { ...v, sprint_id: sprintChoice(v.sprint_id) }), 'Requirement saved')} fields={[
+      { name: 'title', label: 'Title', defaultValue: r.title, required: true },
+      { name: 'sprint_id', label: `Sprint (inside the epic’s dates: ${dates(e)})`, type: 'select', defaultValue: r.sprint_id ?? '', options: [['', 'Not planned yet'], ...m.sprints.filter((x: any) => covers(e, x) || x.id === r.sprint_id).map((x: any) => [x.id, `${x.name} (${dates(x)})`])] },
+      { name: 'priority', label: 'Priority', type: 'select', defaultValue: r.priority, options: ['High', 'Medium', 'Low'].map(x => [x, x]) },
       { name: 'description', label: 'Description', type: 'textarea', defaultValue: r.description }, { name: 'criteria', label: 'Acceptance criteria', type: 'textarea', defaultValue: r.criteria }]} /></Section>}
   </Page>;
 }
@@ -467,7 +486,7 @@ function TcD() {
   const { id } = useParams(); const nav = useNavigate(); const { model: m, d, can, act, uid } = useApp();
   const [running, setRunning] = useState(false); const [dr, setDr] = useState<any>({}); const [notes, setNotes] = useState('');
   const t = by(m.tcs, id); if (!t) return <NF />;
-  const r = by(m.reqs, t.requirement_id); const e = r && by(m.epics, r.epic_id); const s = e && by(m.sprints, e.sprint_id); const steps = d.stepsOf(t);
+  const r = by(m.reqs, t.requirement_id); const e = r && by(m.epics, r.epic_id); const s = r && by(m.sprints, r.sprint_id); const steps = d.stepsOf(t);
   const runs = m.runs.filter((x: any) => x.tc_id === t.id);
   const mark = (sid: number, k: string, v: string) => setDr({ ...dr, [sid]: { ...dr[sid], [k]: v } });
   const done = async () => {

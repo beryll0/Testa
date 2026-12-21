@@ -108,8 +108,8 @@ public class ProjectService {
         unitTestRepository.detachAllFromProjectScenarios(projectId);
         testScenarioRepository.deleteAllByProject_Id(projectId);
         unitTestRepository.deleteAllByProject_Id(projectId);
-        requirementRepository.deleteAllByEpic_Sprint_Project_Id(projectId);
-        epicRepository.deleteAllBySprint_Project_Id(projectId);
+        requirementRepository.deleteAllByEpic_Project_Id(projectId);
+        epicRepository.deleteAllByProject_Id(projectId);
         membershipRepository.deleteAllByProject_Id(projectId);
         sprintRepository.deleteAllByProject_Id(projectId);
         projectRepository.delete(project);

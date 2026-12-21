@@ -69,7 +69,7 @@ public class ProjectModelService {
                         sprint.getStartDate(), sprint.getEndDate(), sprint.getStatus()
                 ))
                 .toList();
-        List<EpicResponse> epics = epicRepository.findAllBySprint_Project_IdOrderByCodeAsc(projectId).stream()
+        List<EpicResponse> epics = epicRepository.findAllByProject_IdOrderByCodeAsc(projectId).stream()
                 .map(this::toEpicResponse)
                 .toList();
         List<ProjectMemberResponse> members = membershipRepository.findAllByProject_IdAndUser_EnabledTrueOrderByIdAsc(projectId).stream()
@@ -78,10 +78,11 @@ public class ProjectModelService {
                 ))
                 .toList();
         List<RequirementResponse> requirements = requirementRepository
-                .findAllByEpic_Sprint_Project_IdOrderByCodeAsc(projectId).stream()
+                .findAllByEpic_Project_IdOrderByCodeAsc(projectId).stream()
                 .map(requirement -> new RequirementResponse(
                         requirement.getId(),
                         requirement.getEpic().getId(),
+                        requirement.getSprint() == null ? null : requirement.getSprint().getId(),
                         requirement.getCode(),
                         requirement.getTitle(),
                         requirement.getDescription(),
@@ -107,11 +108,12 @@ public class ProjectModelService {
     private EpicResponse toEpicResponse(Epic epic) {
         return new EpicResponse(
                 epic.getId(),
-                epic.getSprint().getProject().getId(),
-                epic.getSprint().getId(),
+                epic.getProject().getId(),
                 epic.getCode(),
                 epic.getTitle(),
-                epic.getDescription()
+                epic.getDescription(),
+                epic.getStartDate(),
+                epic.getEndDate()
         );
     }
 }

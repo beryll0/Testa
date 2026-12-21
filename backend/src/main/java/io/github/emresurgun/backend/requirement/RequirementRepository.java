@@ -5,16 +5,20 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 /**
- * Provides project and epic scoped requirement queries; used by RequirementService and project model assembly.
+ * Provides project, epic and sprint scoped requirement queries; used by requirement, epic and sprint services
+ * and project model assembly.
  */
 public interface RequirementRepository extends JpaRepository<Requirement, Long> {
 
-    List<Requirement> findAllByEpic_Sprint_Project_IdOrderByCodeAsc(Long projectId);
+    List<Requirement> findAllByEpic_Project_IdOrderByCodeAsc(Long projectId);
+
     List<Requirement> findAllByEpic_IdOrderByCodeAsc(Long epicId);
 
-    boolean existsByCodeAndEpic_Sprint_Project_Id(String code, Long projectId);
+    List<Requirement> findAllBySprint_IdOrderByCodeAsc(Long sprintId);
+
+    boolean existsBySprint_Id(Long sprintId);
 
     void deleteAllByEpic_Id(Long epicId);
 
-    void deleteAllByEpic_Sprint_Project_Id(Long projectId);
+    void deleteAllByEpic_Project_Id(Long projectId);
 }

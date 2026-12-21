@@ -88,7 +88,7 @@ public class TestRunService {
         } else {
             requirement = requirements.findById(request.requirementId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Requirement not found"));
-            if (!requirement.getEpic().getSprint().getProject().getId().equals(projectId)) {
+            if (!requirement.getEpic().getProject().getId().equals(projectId)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Requirement not found in this project");
             }
             selected = scenarios.findAllByRequirement_IdOrderByIdAsc(requirement.getId()).stream()
