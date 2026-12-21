@@ -1,0 +1,406 @@
+package dev.testa.demo.tester;
+
+import org.junit.jupiter.api.Test;
+import org.junit.platform.engine.TestExecutionResult;
+import org.junit.platform.engine.support.descriptor.MethodSource;
+import org.junit.platform.launcher.*;
+import org.junit.platform.launcher.core.*;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static org.junit.platform.engine.discovery.DiscoverySelectors.*;
+import static org.junit.platform.engine.discovery.ClassNameFilter.*;
+import static org.junit.platform.launcher.EngineFilter.*;
+import static org.junit.platform.launcher.TagFilter.*;
+
+public final class TesterWorker {
+
+    private static final JsonMapper JSON =
+        JsonMapper.builder().build();
+
+    public record Entry(
+        String testId,
+        String name,
+        String description
+    ) {}
+
+    public record Result(
+        String testId,
+        String status,
+        Long durationMillis,
+        String message,
+        String stackTrace
+    ) {}
+
+    private record Discovered(
+        Entry entry,
+        MethodSource source
+    ) {}
+
+    public static void main(String[] args) throws Exception {
+
+        Launcher launcher = LauncherFactory.create(
+            LauncherConfig.builder()
+                .enableTestExecutionListenerAutoRegistration(false)
+                .build()
+        );
+
+        Map<String, Discovered> catalog = discover(launcher);
+
+        Path output = Path.of(args[1]);
+
+        if ("discover".equals(args[0])) {
+
+            write(
+                output,
+                catalog.values().stream()
+                    .map(Discovered::entry)
+                    .toList()
+            );
+
+        } else if ("execute".equals(args[0])) {
+
+            String[] ids = JSON.readValue(
+                Files.readString(Path.of(args[2])),
+                String[].class
+            );
+
+            if (ids.length == 0 ||
+                Arrays.stream(ids)
+                    .anyMatch(id -> !catalog.containsKey(id))) {
+
+                throw new IllegalArgumentException(
+                    "Unknown or empty test selection"
+                );
+            }
+
+            var builder = request();
+
+            for (String id : ids) {
+
+                var source = catalog.get(id).source();
+
+                builder.selectors(
+                    selectMethod(
+                        source.getClassName(),
+                        source.getMethodName()
+                    )
+                );
+            }
+
+            var listener = new Results();
+
+            launcher.execute(builder.build(), listener);
+
+            List<Result> ordered = new ArrayList<>();
+
+            for (String id : ids) {
+
+                ordered.add(
+                    listener.results.getOrDefault(
+                        id,
+                        new Result(
+                            id,
+                            "ERROR",
+                            null,
+                            "JUnit did not produce a result",
+                            null
+                        )
+                    )
+                );
+            }
+
+            write(output, ordered);
+
+        } else {
+
+            throw new IllegalArgumentException(
+                "Unknown worker mode"
+            );
+        }
+    }
+
+    private static LauncherDiscoveryRequestBuilder request() {
+
+        return LauncherDiscoveryRequestBuilder.request()
+            .filters(
+                includeEngines("junit-jupiter"),
+                excludeTags("api", "catalog"),
+                includeClassNamePatterns(".*")
+            )
+            .configurationParameter(
+                "junit.jupiter.execution.parallel.enabled",
+                "false"
+            );
+    }
+
+    private static Map<String, Discovered> discover(
+            Launcher launcher) {
+
+        TestPlan plan = launcher.discover(
+            request()
+                .selectors(
+                    selectClasspathRoots(
+                        Set.of(
+                            Path.of("target/test-classes")
+                                .toAbsolutePath()
+                        )
+                    )
+                )
+                .build()
+        );
+
+        Map<String, Discovered> output = new TreeMap<>();
+
+        for (TestIdentifier root : plan.getRoots()) {
+
+            for (TestIdentifier test :
+                    plan.getDescendants(root)) {
+
+                if (!test.isTest() ||
+                    !(test.getSource().orElse(null)
+                        instanceof MethodSource source)) {
+                    continue;
+                }
+
+                var method = source.getJavaMethod();
+
+                if (!method.isAnnotationPresent(Test.class) ||
+                    method.getParameterCount() != 0) {
+                    continue;
+                }
+
+                String id = id(source);
+
+                String name = test.getDisplayName();
+
+                if (name.equals(source.getMethodName() + "()") ||
+                    name.equals(source.getMethodName())) {
+
+                    name = source.getMethodName()
+                        .replaceAll(
+                            "([a-z0-9])([A-Z])",
+                            "$1 $2"
+                        );
+                }
+
+                var description =
+                    method.getAnnotation(TestDescription.class);
+
+                var entry = new Entry(
+                    id,
+                    name,
+                    description == null
+                        ? null
+                        : description.value()
+                );
+
+                if (output.putIfAbsent(
+                        id,
+                        new Discovered(entry, source)
+                    ) != null) {
+
+                    throw new IllegalStateException(
+                        "Ambiguous test ID: " + id
+                    );
+                }
+            }
+        }
+
+        return output;
+    }
+
+    private static String id(MethodSource source) {
+
+        return source.getClassName()
+            + "#"
+            + source.getMethodName();
+    }
+
+    private static String id(TestIdentifier test) {
+
+        if (test.isTest() &&
+            test.getSource().orElse(null)
+                instanceof MethodSource source) {
+
+            return id(source);
+        }
+
+        return null;
+    }
+
+    private static void write(Path output, Object data)
+            throws IOException {
+
+        Files.createDirectories(
+            output.toAbsolutePath().getParent()
+        );
+
+        Files.writeString(
+            output,
+            JSON.writeValueAsString(data)
+        );
+    }
+
+    private static String limit(String value, int max) {
+
+        return value == null
+            ? null
+            : value.substring(0, Math.min(max, value.length()));
+    }
+
+    private static final class Results
+            implements TestExecutionListener {
+
+        final Map<String, Result> results =
+            new ConcurrentHashMap<>();
+
+        final Map<String, Long> starts =
+            new ConcurrentHashMap<>();
+
+        TestPlan plan;
+
+        @Override
+        public void testPlanExecutionStarted(TestPlan plan) {
+
+            this.plan = plan;
+        }
+
+        @Override
+        public void executionStarted(TestIdentifier test) {
+
+            String id = id(test);
+
+            if (id != null) {
+                starts.put(id, System.nanoTime());
+            }
+        }
+
+        @Override
+        public void executionSkipped(
+                TestIdentifier test, String reason) {
+
+            var targets = test.isTest()
+                ? Set.of(test)
+                : plan.getDescendants(test);
+
+            for (var child : targets) {
+
+                String id = id(child);
+
+                if (id != null) {
+
+                    results.putIfAbsent(
+                        id,
+                        new Result(
+                            id,
+                            "SKIPPED",
+                            0L,
+                            limit(reason, 2000),
+                            null
+                        )
+                    );
+                }
+            }
+        }
+
+        @Override
+        public void executionFinished(
+                TestIdentifier test,
+                TestExecutionResult executionResult) {
+
+            String id = id(test);
+
+            if (id == null) {
+
+                if (executionResult.getStatus() ==
+                        TestExecutionResult.Status.FAILED
+                        && plan != null) {
+
+                    for (var child : plan.getDescendants(test)) {
+
+                        String childId = id(child);
+
+                        if (childId != null) {
+
+                            results.putIfAbsent(
+                                childId,
+                                result(
+                                    childId,
+                                    "ERROR",
+                                    null,
+                                    executionResult
+                                        .getThrowable()
+                                        .orElse(null)
+                                )
+                            );
+                        }
+                    }
+                }
+
+                return;
+            }
+
+            Long started = starts.get(id);
+
+            Long duration = started == null
+                ? null
+                : (System.nanoTime() - started) / 1_000_000;
+
+            Throwable error =
+                executionResult.getThrowable().orElse(null);
+
+            String status = switch (
+                    executionResult.getStatus()) {
+
+                case SUCCESSFUL -> "PASSED";
+
+                case ABORTED -> "SKIPPED";
+
+                case FAILED -> error instanceof AssertionError
+                    ? "FAILED"
+                    : "ERROR";
+            };
+
+            results.put(
+                id,
+                result(id, status, duration, error)
+            );
+        }
+
+        private static Result result(
+                String id,
+                String status,
+                Long duration,
+                Throwable error) {
+
+            String stack = null;
+
+            if (error != null) {
+
+                var writer = new StringWriter();
+
+                error.printStackTrace(
+                    new PrintWriter(writer)
+                );
+
+                stack = writer.toString();
+            }
+
+            return new Result(
+                id,
+                status,
+                duration,
+                error == null
+                    ? null
+                    : limit(error.toString(), 2000),
+                limit(stack, 8000)
+            );
+        }
+    }
+}
