@@ -1,0 +1,240 @@
+{
+  "catalogVersion": 1,
+  "application": "testa-demo-orders",
+  "requirements": [
+    {
+      "code": "FR-01",
+      "title": "Stock adjustment"
+    },
+    {
+      "code": "FR-02",
+      "title": "Non-negative inventory"
+    },
+    {
+      "code": "FR-03",
+      "title": "Product listing"
+    },
+    {
+      "code": "FR-04",
+      "title": "Product details"
+    },
+    {
+      "code": "FR-05",
+      "title": "Order creation"
+    },
+    {
+      "code": "FR-06",
+      "title": "Order input validation"
+    },
+    {
+      "code": "FR-07",
+      "title": "Stock availability during ordering"
+    },
+    {
+      "code": "FR-08",
+      "title": "Order pricing"
+    },
+    {
+      "code": "FR-09",
+      "title": "Order payment"
+    },
+    {
+      "code": "FR-10",
+      "title": "Order shipping"
+    },
+    {
+      "code": "FR-11",
+      "title": "Order cancellation and stock restoration"
+    },
+    {
+      "code": "FR-12",
+      "title": "Order lookup"
+    }
+  ],
+  "tests": [
+    {
+      "automationKey": "DEMO-STOCK-001",
+      "requirementCode": "FR-01",
+      "title": "Stock increases and decreases by requested quantity",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr01StockAdjustmentTest",
+      "testMethod": "stockCanBeIncreasedAndDecreased"
+    },
+    {
+      "automationKey": "DEMO-STOCK-002",
+      "requirementCode": "FR-01",
+      "title": "Zero and negative stock adjustments are rejected",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr01StockAdjustmentTest",
+      "testMethod": "nonPositiveAdjustmentsAreRejected"
+    },
+    {
+      "automationKey": "DEMO-STOCK-003",
+      "requirementCode": "FR-02",
+      "title": "Decreasing more than available stock is rejected",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr02NonNegativeStockTest",
+      "testMethod": "cannotDecreaseBelowAvailableStock"
+    },
+    {
+      "automationKey": "DEMO-STOCK-004",
+      "requirementCode": "FR-02",
+      "title": "A product cannot be created with negative stock",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr02NonNegativeStockTest",
+      "testMethod": "negativeInitialStockIsRejected"
+    },
+    {
+      "automationKey": "DEMO-PRODUCT-001",
+      "requirementCode": "FR-03",
+      "title": "Product listing returns catalog entries ordered by ID",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr03ProductListingTest",
+      "testMethod": "productListIsReturnedInIdOrder"
+    },
+    {
+      "automationKey": "DEMO-PRODUCT-002",
+      "requirementCode": "FR-04",
+      "title": "Existing product details are returned",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr04ProductDetailsTest",
+      "testMethod": "existingProductIsReturned"
+    },
+    {
+      "automationKey": "DEMO-PRODUCT-003",
+      "requirementCode": "FR-04",
+      "title": "Unknown product ID raises PRODUCT_NOT_FOUND",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr04ProductDetailsTest",
+      "testMethod": "unknownProductRaisesNotFound"
+    },
+    {
+      "automationKey": "DEMO-ORDER-001",
+      "requirementCode": "FR-05",
+      "title": "A valid order is created in PENDING status",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr05OrderCreationTest",
+      "testMethod": "validOrderStartsPending"
+    },
+    {
+      "automationKey": "DEMO-ORDER-002",
+      "requirementCode": "FR-05",
+      "title": "Creating an order decreases stock by ordered quantity",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr05OrderCreationTest",
+      "testMethod": "creatingOrderDecreasesStock"
+    },
+    {
+      "automationKey": "DEMO-ORDER-003",
+      "requirementCode": "FR-06",
+      "title": "Duplicate product IDs in one order are rejected",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr06OrderValidationTest",
+      "testMethod": "duplicateProductIsRejected"
+    },
+    {
+      "automationKey": "DEMO-ORDER-004",
+      "requirementCode": "FR-06",
+      "title": "An order referencing an unknown product is rejected",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr06OrderValidationTest",
+      "testMethod": "unknownProductInOrderIsRejected"
+    },
+    {
+      "automationKey": "DEMO-ORDER-005",
+      "requirementCode": "FR-07",
+      "title": "Insufficient stock rejects the complete order without partial changes",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr07StockAvailabilityTest",
+      "testMethod": "insufficientStockDoesNotPartiallyChangeProducts"
+    },
+    {
+      "automationKey": "DEMO-ORDER-006",
+      "requirementCode": "FR-07",
+      "title": "Ordering exactly the remaining stock succeeds",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr07StockAvailabilityTest",
+      "testMethod": "exactAvailableStockCanBeOrdered"
+    },
+    {
+      "automationKey": "DEMO-PRICING-001",
+      "requirementCode": "FR-08",
+      "title": "Order total uses exact decimal arithmetic",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr08OrderPricingTest",
+      "testMethod": "orderTotalUsesExactDecimalArithmetic"
+    },
+    {
+      "automationKey": "DEMO-PRICING-002",
+      "requirementCode": "FR-08",
+      "title": "Orders of 5000.00 or more receive a 10 percent discount (intentional failure)",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr08OrderPricingTest",
+      "testMethod": "qualifyingOrderReceivesTenPercentDiscount"
+    },
+    {
+      "automationKey": "DEMO-PAYMENT-001",
+      "requirementCode": "FR-09",
+      "title": "A pending order can be paid",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr09PaymentTest",
+      "testMethod": "pendingOrderCanBePaid"
+    },
+    {
+      "automationKey": "DEMO-PAYMENT-002",
+      "requirementCode": "FR-09",
+      "title": "A paid order cannot be paid a second time",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr09PaymentTest",
+      "testMethod": "paidOrderCannotBePaidTwice"
+    },
+    {
+      "automationKey": "DEMO-SHIPPING-001",
+      "requirementCode": "FR-10",
+      "title": "A paid order can be shipped",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr10ShippingTest",
+      "testMethod": "paidOrderCanBeShipped"
+    },
+    {
+      "automationKey": "DEMO-SHIPPING-002",
+      "requirementCode": "FR-10",
+      "title": "An unpaid order cannot be shipped",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr10ShippingTest",
+      "testMethod": "unpaidOrderCannotBeShipped"
+    },
+    {
+      "automationKey": "DEMO-CANCEL-001",
+      "requirementCode": "FR-11",
+      "title": "Cancelling a pending order restores its stock",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr11CancellationTest",
+      "testMethod": "cancellationRestoresStock"
+    },
+    {
+      "automationKey": "DEMO-CANCEL-002",
+      "requirementCode": "FR-11",
+      "title": "A shipped order cannot be cancelled",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr11CancellationTest",
+      "testMethod": "shippedOrderCannotBeCancelled"
+    },
+    {
+      "automationKey": "DEMO-LOOKUP-001",
+      "requirementCode": "FR-12",
+      "title": "Existing order details include items, total and status",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr12OrderLookupTest",
+      "testMethod": "existingOrderDetailsAreReturned"
+    },
+    {
+      "automationKey": "DEMO-LOOKUP-002",
+      "requirementCode": "FR-12",
+      "title": "Unknown order ID raises ORDER_NOT_FOUND",
+      "type": "UNIT",
+      "testClass": "dev.testa.demo.requirement.Fr12OrderLookupTest",
+      "testMethod": "unknownOrderRaisesNotFound"
+    }
+  ]
+}
