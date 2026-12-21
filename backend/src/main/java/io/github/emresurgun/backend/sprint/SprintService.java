@@ -1,9 +1,11 @@
 package io.github.emresurgun.backend.sprint;
 
-import io.github.emresurgun.backend.epic.EpicRepository;
+import io.github.emresurgun.backend.epic.Epic;
 import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.project.Project;
 import io.github.emresurgun.backend.project.ProjectRepository;
+import io.github.emresurgun.backend.requirement.Requirement;
+import io.github.emresurgun.backend.requirement.RequirementRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,18 +25,18 @@ public class SprintService {
 
     private final SprintRepository sprintRepository;
     private final ProjectRepository projectRepository;
-    private final EpicRepository epicRepository;
+    private final RequirementRepository requirementRepository;
     private final ProjectAccessService projectAccessService;
 
     public SprintService(
             SprintRepository sprintRepository,
             ProjectRepository projectRepository,
-            EpicRepository epicRepository,
+            RequirementRepository requirementRepository,
             ProjectAccessService projectAccessService
     ) {
         this.sprintRepository = sprintRepository;
         this.projectRepository = projectRepository;
-        this.epicRepository = epicRepository;
+        this.requirementRepository = requirementRepository;
         this.projectAccessService = projectAccessService;
     }
 
@@ -71,6 +73,18 @@ public class SprintService {
         projectAccessService.requireManagerOrAdmin(sprint.getProject().getId(), actingEmail);
         String status = normalizeStatus(request.status(), sprint.getStatus());
         validateDates(request.startDate(), request.endDate());
+        // The sprint must stay inside the date range of every epic whose requirements it delivers.
+        for (Requirement requirement : requirementRepository.findAllBySprint_IdOrderByCodeAsc(sprintId)) {
+            Epic epic = requirement.getEpic();
+            if (!epic.covers(request.startDate(), request.endDate())) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "%s belongs to epic %s (%s to %s); the sprint dates must stay inside the epic's dates".formatted(
+                                requirement.getCode(), epic.getCode(), epic.getStartDate(), epic.getEndDate()
+                        )
+                );
+            }
+        }
         sprint.update(
                 request.name().trim(),
                 request.goal() == null ? "" : request.goal().trim(),
@@ -84,10 +98,10 @@ public class SprintService {
     public void deleteSprint(Long sprintId, String actingEmail) {
         Sprint sprint = getSprint(sprintId);
         projectAccessService.requireManagerOrAdmin(sprint.getProject().getId(), actingEmail);
-        if (epicRepository.existsBySprint_Id(sprintId)) {
+        if (requirementRepository.existsBySprint_Id(sprintId)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Move or delete the sprint's epics before deleting this sprint"
+                    "Move the sprint's requirements to another sprint or remove them from it before deleting this sprint"
             );
         }
         sprintRepository.delete(sprint);

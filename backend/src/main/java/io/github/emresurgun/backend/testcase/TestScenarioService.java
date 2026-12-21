@@ -93,7 +93,7 @@ public class TestScenarioService {
     private Requirement getRequirementInProject(Long requirementId, Long projectId) {
         Requirement requirement = requirements.findById(requirementId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Requirement not found"));
-        if (!requirement.getEpic().getSprint().getProject().getId().equals(projectId)) {
+        if (!requirement.getEpic().getProject().getId().equals(projectId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Requirement belongs to another project");
         }
         return requirement;

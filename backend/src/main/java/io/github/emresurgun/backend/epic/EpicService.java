@@ -3,9 +3,8 @@ package io.github.emresurgun.backend.epic;
 import io.github.emresurgun.backend.membership.ProjectAccessService;
 import io.github.emresurgun.backend.project.Project;
 import io.github.emresurgun.backend.project.ProjectRepository;
+import io.github.emresurgun.backend.requirement.Requirement;
 import io.github.emresurgun.backend.requirement.RequirementRepository;
-import io.github.emresurgun.backend.sprint.Sprint;
-import io.github.emresurgun.backend.sprint.SprintRepository;
 import io.github.emresurgun.backend.testcase.TestScenarioRepository;
 import io.github.emresurgun.backend.testcase.UnitTestRepository;
 import org.springframework.http.HttpStatus;
@@ -13,12 +12,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Validates that epics belong to a sprint in their project and persists epic changes; called by EpicController.
+ * Validates epic dates and persists epic changes; called by EpicController. An epic's date range must
+ * always cover the sprints that deliver its requirements.
  */
 @Service
 public class EpicService {
@@ -26,7 +27,6 @@ public class EpicService {
     private static final Pattern EPIC_CODE_PATTERN = Pattern.compile("EP-(\\d+)");
 
     private final EpicRepository epicRepository;
-    private final SprintRepository sprintRepository;
     private final ProjectRepository projectRepository;
     private final ProjectAccessService projectAccessService;
     private final RequirementRepository requirementRepository;
@@ -35,7 +35,6 @@ public class EpicService {
 
     public EpicService(
             EpicRepository epicRepository,
-            SprintRepository sprintRepository,
             ProjectRepository projectRepository,
             ProjectAccessService projectAccessService,
             RequirementRepository requirementRepository,
@@ -43,7 +42,6 @@ public class EpicService {
             UnitTestRepository unitTestRepository
     ) {
         this.epicRepository = epicRepository;
-        this.sprintRepository = sprintRepository;
         this.projectRepository = projectRepository;
         this.projectAccessService = projectAccessService;
         this.requirementRepository = requirementRepository;
@@ -55,23 +53,24 @@ public class EpicService {
     public List<EpicResponse> getProjectEpics(Long projectId, String actingEmail) {
         getProject(projectId);
         projectAccessService.requireMemberOrAdmin(projectId, actingEmail);
-        return epicRepository.findAllBySprint_Project_IdOrderByCodeAsc(projectId).stream()
+        return epicRepository.findAllByProject_IdOrderByCodeAsc(projectId).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Transactional
     public EpicResponse createEpic(Long projectId, EpicRequest request, String actingEmail) {
-        getProject(projectId);
+        Project project = getProject(projectId);
         projectAccessService.requireManagerOrAdmin(projectId, actingEmail);
-        Sprint sprint = getSprintInProject(request.sprintId(), projectId);
-        String epicCode = nextCode(projectId);
+        validateDates(request.startDate(), request.endDate());
 
         Epic epic = epicRepository.save(new Epic(
-                sprint,
-                epicCode,
+                project,
+                nextCode(projectId),
                 request.title().trim(),
-                request.description() == null ? "" : request.description().trim()
+                request.description() == null ? "" : request.description().trim(),
+                request.startDate(),
+                request.endDate()
         ));
         return toResponse(epic);
     }
@@ -79,20 +78,35 @@ public class EpicService {
     @Transactional
     public void updateEpic(Long epicId, EpicRequest request, String actingEmail) {
         Epic epic = getEpic(epicId);
-        Long projectId = epic.getSprint().getProject().getId();
-        projectAccessService.requireManagerOrAdmin(projectId, actingEmail);
-        Sprint targetSprint = getSprintInProject(request.sprintId(), projectId);
+        projectAccessService.requireManagerOrAdmin(epic.getProject().getId(), actingEmail);
+        validateDates(request.startDate(), request.endDate());
+
+        // Shrinking the range must not leave a sprint that already delivers one of its requirements outside it.
+        for (Requirement requirement : requirementRepository.findAllByEpic_IdOrderByCodeAsc(epicId)) {
+            if (requirement.getSprint() != null && !coversRange(request, requirement)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Sprint \"%s\" (%s to %s) delivers %s and would fall outside the epic's new dates".formatted(
+                                requirement.getSprint().getName(),
+                                requirement.getSprint().getStartDate(),
+                                requirement.getSprint().getEndDate(),
+                                requirement.getCode()
+                        )
+                );
+            }
+        }
         epic.update(
-                targetSprint,
                 request.title().trim(),
-                request.description() == null ? "" : request.description().trim()
+                request.description() == null ? "" : request.description().trim(),
+                request.startDate(),
+                request.endDate()
         );
     }
 
     @Transactional
     public void deleteEpic(Long epicId, String actingEmail) {
         Epic epic = getEpic(epicId);
-        projectAccessService.requireManagerOrAdmin(epic.getSprint().getProject().getId(), actingEmail);
+        projectAccessService.requireManagerOrAdmin(epic.getProject().getId(), actingEmail);
         requirementRepository.findAllByEpic_IdOrderByCodeAsc(epicId).forEach(requirement -> {
             unitTestRepository.detachAllFromRequirement(requirement.getId());
             testScenarioRepository.deleteAllByRequirement_Id(requirement.getId());
@@ -101,18 +115,20 @@ public class EpicService {
         epicRepository.delete(epic);
     }
 
+    private boolean coversRange(EpicRequest request, Requirement requirement) {
+        return !requirement.getSprint().getStartDate().isBefore(request.startDate())
+                && !requirement.getSprint().getEndDate().isAfter(request.endDate());
+    }
+
+    private void validateDates(LocalDate startDate, LocalDate endDate) {
+        if (endDate.isBefore(startDate)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End date cannot be before start date");
+        }
+    }
+
     private Project getProject(Long projectId) {
         return projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
-    }
-
-    private Sprint getSprintInProject(Long sprintId, Long projectId) {
-        Sprint sprint = sprintRepository.findById(sprintId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sprint not found"));
-        if (!sprint.getProject().getId().equals(projectId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sprint belongs to another project");
-        }
-        return sprint;
     }
 
     private Epic getEpic(Long epicId) {
@@ -121,7 +137,7 @@ public class EpicService {
     }
 
     private String nextCode(Long projectId) {
-        int max = epicRepository.findAllBySprint_Project_IdOrderByCodeAsc(projectId).stream()
+        int max = epicRepository.findAllByProject_IdOrderByCodeAsc(projectId).stream()
                 .map(Epic::getCode)
                 .map(EPIC_CODE_PATTERN::matcher)
                 .filter(Matcher::matches)
@@ -134,11 +150,12 @@ public class EpicService {
     private EpicResponse toResponse(Epic epic) {
         return new EpicResponse(
                 epic.getId(),
-                epic.getSprint().getProject().getId(),
-                epic.getSprint().getId(),
+                epic.getProject().getId(),
                 epic.getCode(),
                 epic.getTitle(),
-                epic.getDescription()
+                epic.getDescription(),
+                epic.getStartDate(),
+                epic.getEndDate()
         );
     }
 }

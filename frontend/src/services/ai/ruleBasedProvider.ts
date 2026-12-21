@@ -11,16 +11,14 @@ export class RuleBasedProvider implements AiProvider {
   async getInsights(ctx: InsightContext): Promise<ProjectInsights> {
     const { model: m, derived: d } = ctx.data;
     const sprint = m.sprints.find((s: any) => s.id === ctx.sprintId) ?? null;
-    const epicIds = sprint ? new Set(d.epicsOf(sprint).map((e: any) => e.id)) : null;
-    const reqs: any[] = m.reqs.filter((r: any) => !epicIds || epicIds.has(r.epic_id));
-    const epicOf = (r: any) => m.epics.find((e: any) => e.id === r.epic_id);
+    const reqs: any[] = sprint ? d.reqsInSprint(sprint) : m.reqs;
 
     // Score each unverified requirement.
     const scored = reqs.filter(r => d.reqSt(r) !== 'verified').map(r => {
       const tcs: any[] = d.tcsOf(r); const st = tcs.map(d.tcSt);
       const failed = st.filter(x => x === 'failed').length, waiting = st.filter(x => x === 'waiting').length;
       const prio = { High: 20, Medium: 10, Low: 0 }[r.priority as 'High'] ?? 0;
-      const score = (failed ? 100 : 0) + (!tcs.length ? 60 : 0) + waiting * 5 + prio + (epicOf(r)?.sprint_id && m.sprints.find((s: any) => s.id === epicOf(r).sprint_id)?.status === 'active' ? 30 : 0);
+      const score = (failed ? 100 : 0) + (!tcs.length ? 60 : 0) + waiting * 5 + prio + (r.sprint_id && m.sprints.find((s: any) => s.id === r.sprint_id)?.status === 'active' ? 30 : 0);
       const reason = failed ? `${failed} of ${plural(tcs.length, 'linked test')} failing.`
         : !tcs.length ? 'No test cases linked, so it cannot be verified.'
         : `${waiting} of ${plural(tcs.length, 'linked test')} not run yet.`;
